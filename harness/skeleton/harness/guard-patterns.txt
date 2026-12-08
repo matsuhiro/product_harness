@@ -1,0 +1,5 @@
+# Command patterns that the PreToolUse (Bash) hook refuses (INV-005).
+# Format: <regular expression> => <reason and a safe alternative>
+# If you add a pattern, write it in harness/CHANGELOG.md. Add project patterns after the core block.
+# harness:core:begin
+# harness:core:end

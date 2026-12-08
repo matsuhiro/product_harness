@@ -1,0 +1,905 @@
+#!/usr/bin/env python3
+"""harness-check: a check of the condition of the agent harness.
+
+Usage:
+  scripts/harness-check                     # full report
+  scripts/harness-check --summary           # one line with the counts of each check (SessionStart hook)
+  scripts/harness-check --quiet             # only ERROR and WARN lines
+  scripts/harness-check --strict            # WARN also makes the exit code non-zero
+  scripts/harness-check --changed-app-files # list the changed application files (scripts/verify uses it)
+  scripts/harness-check --provisional       # list the provisional decisions (P-<n>) in docs/product/ and open work items
+
+Checks (E = ERROR, W = WARN, I = INFO). The level rules are in harness/PRINCIPLES.md §4.
+  E budget      always-loaded files (AGENTS.md, CLAUDE.md, .claude/CLAUDE.md, their @imports, and
+                .claude/rules without paths) over HARNESS_LINE_BUDGET (200)
+  E link        relative Markdown links that point to missing files
+  E metadata    knowledge concepts in docs/knowledge/ (OKF v0.2) without the necessary frontmatter
+  E okf         index.md or log.md in docs/knowledge/ that do not obey OKF
+  W stale       knowledge after stale_after, or with a source that changed after the last verification
+  W source      knowledge sources that point to missing files, or footnotes without a sources id
+  W index       knowledge concepts that docs/knowledge/index.md does not list
+  W trust       knowledge with status stable but no verified entry
+  W length      a knowledge concept or a lifecycle artifact over HARNESS_DOC_LINES (200) lines
+  E skill       SKILL.md files with frontmatter that is not valid
+  E hook        hook commands in .claude/settings.json that point to missing files
+  E manifest    paths in harness/manifest.txt that do not exist
+  W block       a block file of harness/manifest.txt without the core block markers
+  W inbox       learning candidates without a decision for more than HARNESS_INBOX_DAYS (14) days
+  E cycle       a done work item without feedback or without a retrospective (INV-002, INV-006),
+                or a review/done work item with an unchecked acceptance criterion
+  W work        a work item with a missing or unknown kind, status, or size
+  W criteria    judgment criteria with missing fields, duplicate IDs, or a status that is not adopted/superseded
+  W cases       value-core cases with missing fields or an unknown status
+  W deferred    deferred issues without "Revisit when", with an unknown status, or with status revisit
+  W lifecycle   lifecycle artifacts with a wrong status or an approval without a human actor (INV-007),
+                or active slice work before the approvals of the track (INV-009)
+  W appchecks   application files exist, but harness/app-checks.txt has no command
+  W gardening   more than HARNESS_GARDENING_DAYS (14) days since the last gardening work item
+  W dropped     a requirement ID (FR-, NFR-, AC-, US-) in an accepted review finding that no product
+                document, test, or code contains
+  W hduplicate  a long sentence (HARNESS_DUPLICATE_CHARS, 40) in two harness rule files (INV-004)
+  E invref      an INV-<n> reference that harness/INVARIANTS.md does not define (INV-004)
+  E secret      a secret pattern in a file that git tracks or can add (INV-003)
+  I enforce / questions / review / deferred / upstream / trust / lifecycle
+The script uses only the Python standard library (3.9 or later).
+"""
+import datetime
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "dist", "build", "__pycache__", "target", ".next", "coverage"}
+ROOT = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path(__file__).absolute().parent.parent)
+if not (ROOT / "harness").exists() and (Path.cwd() / "harness").exists():
+    ROOT = Path.cwd()
+ROOT = ROOT.resolve()
+TODAY = datetime.date.today()
+DOC_LINES = int(os.environ.get("HARNESS_DOC_LINES", "200"))
+results = []  # (level, code, path, message)
+
+# Paths that are not application files. harness/app-checks.txt can add more with `ignore: <regex>`.
+HARNESS_SCRIPTS = r"^scripts/(verify|harness-check|diff-summary|harness-sync|new-app)$"
+NON_APP = r"^(docs|harness|\.agents|\.claude|\.github)/|" + HARNESS_SCRIPTS + r"|\.md$|^\.gitignore$|^\.gitattributes$"
+WORK_KINDS = ("discovery", "requirements", "design", "slice", "release", "feature", "fix", "chore", "harness", "gardening")
+WORK_STATUSES = ("in_progress", "review", "done", "cancelled")
+WORK_SIZES = ("small", "normal", "large")
+
+
+def add(level, code, path, msg):
+    results.append((level, code, str(path), msg))
+
+
+def rel(p: Path) -> str:
+    try:
+        return p.resolve().relative_to(ROOT).as_posix()
+    except ValueError:
+        return p.as_posix()
+
+
+def read(p: Path) -> str:
+    try:
+        return p.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+
+
+def frontmatter(text: str):
+    m = re.match(r"^---\n(.*?)\n---\n", text, re.S)
+    if not m:
+        return None
+    data = {}
+    for line in m.group(1).splitlines():
+        if ":" in line and not line.startswith((" ", "-", "#")):
+            k, v = line.split(":", 1)
+            data[k.strip()] = v.strip()
+    return data
+
+
+def parse_date(value: str):
+    try:
+        return datetime.date.fromisoformat(str(value).strip().strip("'\""))
+    except ValueError:
+        return None
+
+
+def git(*args):
+    try:
+        res = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, timeout=20)
+    except Exception:
+        return None
+    return res.stdout.decode("utf-8", "replace") if res.returncode == 0 else None
+
+
+def repo_files():
+    """Files that git tracks or can add. Without git, all files outside SKIP_DIRS."""
+    out = git("ls-files", "--cached", "--others", "--exclude-standard", "-z")
+    if out is not None:
+        return [n for n in out.split("\0") if n and (ROOT / n).is_file()]
+    names = []
+    for p in ROOT.rglob("*"):
+        if p.is_file() and not (set(p.relative_to(ROOT).parts) & SKIP_DIRS):
+            names.append(p.relative_to(ROOT).as_posix())
+    return names
+
+
+def strip_code(text: str) -> str:
+    text = re.sub(r"```.*?```", "", text, flags=re.S)
+    return re.sub(r"`[^`\n]*`", "", text)
+
+
+def is_template(r: str) -> bool:
+    return "/templates/" in f"/{r}" or "/skeleton/" in f"/{r}" or r.startswith("docs/sources/")
+
+
+def md_files():
+    """Markdown files that git tracks or can add (git-ignored files are not checked)."""
+    for name in repo_files():
+        if name.endswith(".md") and not is_template(name):
+            yield ROOT / name
+
+
+# ---- Always-loaded files and links ------------------------------------------
+
+def always_loaded() -> list:
+    """The always-loaded files: the instruction files, their @imports (5 levels), and rules without paths."""
+    files, queue = [], [(ROOT / "AGENTS.md", 0), (ROOT / "CLAUDE.md", 0), (ROOT / ".claude" / "CLAUDE.md", 0)]
+    while queue:
+        path, depth = queue.pop(0)
+        path = path.resolve()
+        if path in files or not path.is_file():
+            continue
+        files.append(path)
+        if depth < 5:
+            for m in re.finditer(r"^@(\S+)", strip_code(read(path)), re.M):
+                target = Path(m.group(1)).expanduser()
+                queue.append((target if target.is_absolute() else path.parent / target, depth + 1))
+    rules = ROOT / ".claude" / "rules"
+    if rules.is_dir():
+        for p in sorted(rules.rglob("*.md")):
+            if "paths" not in (frontmatter(read(p)) or {}) and p.resolve() not in files:
+                files.append(p.resolve())
+    return files
+
+
+def check_budget():
+    budget = int(os.environ.get("HARNESS_LINE_BUDGET", "200"))
+    total = sum(len(read(p).splitlines()) for p in always_loaded())
+    if total > budget:
+        add("ERROR", "budget", "AGENTS.md", f"The always-loaded files have {total} lines. The budget is {budget}. Move text to docs/, harness/, or skills (PRINCIPLES §1).")
+    return total
+
+
+def check_links():
+    for path in md_files():
+        body = strip_code(read(path))
+        targets = re.findall(r"\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)", body)
+        if path.name == "CLAUDE.md":
+            targets += re.findall(r"^@(\S+)", body, re.M)
+        for t in targets:
+            if re.match(r"^[a-z][a-z0-9+.-]*:", t) or t.startswith(("#", "~")) or "{{" in t or "<" in t:
+                continue
+            t = t.split("#", 1)[0]
+            if not t:
+                continue
+            base = ROOT if t.startswith("/") else path.parent
+            if not (base / t.lstrip("/")).exists():
+                add("ERROR", "link", rel(path), f"The link target does not exist: {t}")
+
+
+def git_last_change(path: Path):
+    out = git("log", "-1", "--format=%cI", "--", str(path))
+    if out and out.strip():
+        return parse_time(out.strip())
+    try:
+        return datetime.datetime.fromtimestamp(path.stat().st_mtime, datetime.timezone.utc)
+    except OSError:
+        return None
+
+
+# ---- Knowledge in the Open Knowledge Format (OKF) v0.2 ----------------------
+# The parser reads only the YAML subset that OKF documents use: scalars,
+# flow lists, flow mappings, and block lists of mappings.
+
+def _scalar(value: str):
+    value = value.strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
+        return value[1:-1]
+    return value
+
+
+def _split_flow(body: str) -> list:
+    items, depth, cur, quote = [], 0, "", None
+    for ch in body:
+        if quote:
+            cur += ch
+            if ch == quote:
+                quote = None
+            continue
+        if ch in "'\"":
+            quote = ch
+        elif ch in "[{":
+            depth += 1
+        elif ch in "]}":
+            depth -= 1
+        elif ch == "," and depth == 0:
+            items.append(cur)
+            cur = ""
+            continue
+        cur += ch
+    if cur.strip():
+        items.append(cur)
+    return items
+
+
+def _value(value: str):
+    value = value.strip()
+    if value.startswith("[") and value.endswith("]"):
+        return [_value(v) for v in _split_flow(value[1:-1])]
+    if value.startswith("{") and value.endswith("}"):
+        out = {}
+        for part in _split_flow(value[1:-1]):
+            if ":" in part:
+                k, v = part.split(":", 1)
+                out[k.strip()] = _value(v)
+        return out
+    if " #" in value and not value.startswith(("'", '"')):
+        value = value.split(" #", 1)[0]
+    return _scalar(value)
+
+
+def parse_meta(text: str):
+    m = re.match(r"^---\n(.*?)\n---\n", text, re.S)
+    if not m:
+        return None
+    data, key, item = {}, None, None
+    for line in m.group(1).splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        if not line.startswith((" ", "-")):
+            k, _, v = line.partition(":")
+            key, item = k.strip(), None
+            data[key] = _value(v) if v.strip() else []
+            continue
+        s = line.strip()
+        if key is None:
+            continue
+        if s.startswith("- "):
+            s = s[2:].strip()
+            if not isinstance(data[key], list):
+                data[key] = []
+            if s.startswith("{") or ":" not in s:
+                data[key].append(_value(s))
+                item = None
+            else:
+                k, _, v = s.partition(":")
+                item = {k.strip(): _value(v)}
+                data[key].append(item)
+        elif item is not None and ":" in s:
+            k, _, v = s.partition(":")
+            item[k.strip()] = _value(v)
+        elif ":" in s:
+            if not isinstance(data[key], dict):
+                data[key] = {}
+            k, _, v = s.partition(":")
+            data[key][k.strip()] = _value(v)
+    return data
+
+
+def parse_time(value):
+    if not isinstance(value, str) or "T" not in value:
+        return None
+    try:
+        t = datetime.datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return t if t.tzinfo else None
+
+
+def as_list(value) -> list:
+    if isinstance(value, list):
+        return value
+    return [value] if value else []
+
+
+KNOWLEDGE_KEYS = ["type", "title", "description", "owner", "status", "generated", "sources"]
+STATUSES = ("draft", "stable", "deprecated")
+
+
+def check_concept(path: Path, kdir: Path, now, listed):
+    text = read(path)
+    if len(text.splitlines()) > DOC_LINES:
+        add("WARN", "length", rel(path), f"The concept has more than {DOC_LINES} lines. Split the topic (PRINCIPLES §5).")
+    meta = parse_meta(text)
+    if meta is None:
+        add("ERROR", "metadata", rel(path), "There is no YAML frontmatter. OKF requires frontmatter with `type`.")
+        return
+    missing = [k for k in KNOWLEDGE_KEYS if not meta.get(k)]
+    if missing:
+        add("ERROR", "metadata", rel(path), "Metadata is missing: " + ", ".join(missing))
+        return
+    status = meta.get("status")
+    if status not in STATUSES:
+        add("ERROR", "metadata", rel(path), f"status must be draft, stable, or deprecated, not '{status}'.")
+    gen = meta.get("generated")
+    if not isinstance(gen, dict) or not gen.get("by") or not parse_time(gen.get("at")):
+        add("ERROR", "metadata", rel(path), "generated must have `by` (an actor) and `at` (an ISO 8601 datetime with a UTC offset).")
+    checks = []
+    for v in as_list(meta.get("verified")):
+        t = parse_time(v.get("at")) if isinstance(v, dict) else None
+        if not t or not v.get("by"):
+            add("ERROR", "metadata", rel(path), "Each verified entry must have `by` and `at`.")
+        else:
+            checks.append(t)
+    if status == "stable" and not checks:
+        add("WARN", "trust", rel(path), "status is stable, but there is no `verified` entry.")
+    concept_id = path.relative_to(kdir).with_suffix("").as_posix()
+    if listed is not None and concept_id not in listed:
+        add("WARN", "index", rel(path), "The concept is not in docs/knowledge/index.md.")
+    if status == "deprecated":
+        return
+    if "stale_after" in meta and meta["stale_after"]:
+        stale = parse_time(meta["stale_after"])
+        if not stale:
+            add("ERROR", "metadata", rel(path), f"stale_after is not an ISO 8601 datetime: {meta['stale_after']}")
+        elif now >= stale:
+            add("WARN", "stale", rel(path), f"The content is stale since {meta['stale_after']}.")
+    ids = {s.get("id") for s in as_list(meta.get("sources")) if isinstance(s, dict)}
+    body = text.split("\n---\n", 1)[-1]
+    for label in sorted(set(re.findall(r"\[\^([^\]]+)\]", body)) - ids):
+        add("WARN", "source", rel(path), f"The footnote [^{label}] has no sources entry with id: {label}")
+    last_check = max(checks) if checks else (parse_time(gen.get("at")) if isinstance(gen, dict) else None)
+    for src in as_list(meta.get("sources")):
+        res = src.get("resource") if isinstance(src, dict) else None
+        if not res:
+            add("ERROR", "metadata", rel(path), "Each sources entry must have `resource`.")
+            continue
+        if re.match(r"^[a-z][a-z0-9+.-]*:", res) or " " in res:
+            continue
+        sp = ((kdir / res.lstrip("/")) if res.startswith("/") else (path.parent / res)).resolve()
+        if not sp.exists():
+            add("WARN", "source", rel(path), f"The source file does not exist: {res}")
+            continue
+        files = [sp] if sp.is_file() else [p for p in sp.rglob("*") if p.is_file() and not (set(p.parts) & SKIP_DIRS)]
+        changed = max((t for t in (git_last_change(f) for f in files[:200]) if t), default=None)
+        if changed and last_check and changed > last_check + datetime.timedelta(minutes=5):
+            add("WARN", "stale", rel(path), f"The source {res} changed on {changed.date()}, after the last verification. Examine the concept and add a verified entry.")
+
+
+def index_entries(kdir: Path):
+    if not (kdir / "index.md").exists():
+        return None
+    listed = set()
+    for idx in kdir.rglob("index.md"):
+        text = read(idx)
+        meta = parse_meta(text)
+        if meta is not None and (idx.parent != kdir or set(meta) - {"okf_version"}):
+            add("ERROR", "okf", rel(idx), "index.md must have no frontmatter. Only the root index.md can have `okf_version`.")
+        for t in re.findall(r"\]\(([^)\s]+)\)", text):
+            if re.match(r"^[a-z][a-z0-9+.-]*:", t):
+                continue
+            target = ((kdir / t.lstrip("/")) if t.startswith("/") else (idx.parent / t)).resolve()
+            try:
+                listed.add(target.relative_to(kdir.resolve()).with_suffix("").as_posix())
+            except ValueError:
+                continue
+    return listed
+
+
+def check_knowledge():
+    kdir = ROOT / "docs" / "knowledge"
+    if not kdir.is_dir():
+        return
+    now = datetime.datetime.now(datetime.timezone.utc)
+    listed = index_entries(kdir)
+    for log in kdir.rglob("log.md"):
+        for line in read(log).splitlines():
+            if line.startswith("## ") and not re.fullmatch(r"## \d{4}-\d{2}-\d{2}", line.strip()):
+                add("ERROR", "okf", rel(log), f"A date heading in log.md must use the form YYYY-MM-DD: {line.strip()}")
+    unverified = 0
+    for path in sorted(kdir.rglob("*.md")):
+        if path.name in ("index.md", "log.md") or set(path.relative_to(ROOT).parts) & SKIP_DIRS:
+            continue
+        check_concept(path, kdir, now, listed)
+        if not (parse_meta(read(path)) or {}).get("verified"):
+            unverified += 1
+    if unverified:
+        add("INFO", "trust", "docs/knowledge", f"{unverified} concepts have no `verified` entry (trust tier: unverified).")
+
+
+# ---- Skills, hooks, manifest --------------------------------------------------
+
+def check_skills():
+    seen = set()
+    for base in (ROOT / ".agents" / "skills", ROOT / ".claude" / "skills"):
+        if not base.is_dir():
+            continue
+        for skill in sorted(base.rglob("SKILL.md")):
+            real = skill.resolve()
+            if real in seen or "templates" in skill.relative_to(base).parts:
+                continue
+            seen.add(real)
+            meta = frontmatter(read(skill))
+            if meta is None:
+                add("ERROR", "skill", rel(skill), "There is no frontmatter.")
+                continue
+            name, desc = meta.get("name", ""), meta.get("description", "")
+            if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}", name):
+                add("ERROR", "skill", rel(skill), f"The name is not valid: '{name}'")
+            elif name != skill.parent.name:
+                add("ERROR", "skill", rel(skill), f"The name '{name}' is not the same as the folder name.")
+            if not desc:
+                add("ERROR", "skill", rel(skill), "There is no description.")
+            elif len(desc) > 1024:
+                add("ERROR", "skill", rel(skill), "The description has more than 1024 characters.")
+
+
+def check_hooks():
+    settings = ROOT / ".claude" / "settings.json"
+    if not settings.exists():
+        return
+    try:
+        data = json.loads(read(settings))
+    except ValueError as exc:
+        add("ERROR", "hook", rel(settings), f"JSON syntax error: {exc}")
+        return
+    for event, groups in (data.get("hooks") or {}).items():
+        for group in groups:
+            for hook in group.get("hooks", []):
+                cmd = hook.get("command", "")
+                for m in re.finditer(r"(?:\$CLAUDE_PROJECT_DIR|\$\{CLAUDE_PROJECT_DIR\})/([^\s\"']+)", cmd):
+                    if not (ROOT / m.group(1)).exists():
+                        add("ERROR", "hook", rel(settings), f"The {event} hook points to a file that does not exist: {m.group(1)}")
+
+
+def manifest_entries():
+    out = []
+    for line in read(ROOT / "harness" / "manifest.txt").splitlines():
+        line = line.split("#", 1)[0].strip()
+        if line:
+            parts = line.split()
+            if len(parts) == 2:
+                out.append((parts[0], parts[1]))
+    return out
+
+
+def check_manifest():
+    for kind, path in manifest_entries():
+        target = ROOT / path.rstrip("/")
+        if kind in ("core", "block", "settings") and not (target.exists() or target.is_symlink()):
+            add("ERROR", "manifest", "harness/manifest.txt", f"The {kind} path does not exist: {path}")
+        if kind == "block" and target.is_file():
+            text = read(target)
+            if "harness:core:begin" not in text or "harness:core:end" not in text:
+                add("WARN", "block", path, "The core block markers (harness:core:begin and harness:core:end) are missing. scripts/harness-sync cannot update this file.")
+
+
+# ---- Registers and the work cycle --------------------------------------------
+
+def check_inbox():
+    inbox = ROOT / "harness" / "learnings" / "inbox.md"
+    days = int(os.environ.get("HARNESS_INBOX_DAYS", "14"))
+    count, current = 0, None
+    for line in re.sub(r"```.*?```", "", read(inbox), flags=re.S).splitlines():
+        h = re.match(r"^### (L-\d+)", line)
+        if h:
+            count += 1
+            current = h.group(1)
+            continue
+        d = re.match(r"^- Added: (\d{4}-\d{2}-\d{2})", line)
+        if d and current:
+            added = parse_date(d.group(1))
+            if added and added + datetime.timedelta(days=days) < TODAY:
+                add("WARN", "inbox", rel(inbox), f"{current} has no decision after more than {days} days (added on {added}).")
+    return count
+
+
+def md_section(text: str, heading: str):
+    m = re.search(rf"^## {re.escape(heading)}[ \t]*\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+    if not m:
+        return None
+    body = re.sub(r"<!--.*?-->", "", m.group(1), flags=re.S)
+    return "\n".join(l for l in body.splitlines() if l.strip() not in ("", "-", "*")).strip()
+
+
+def work_items():
+    work = ROOT / "harness" / "work"
+    if not work.is_dir():
+        return []
+    items = []
+    for path in sorted(work.glob("*.md")):
+        if path.name.startswith(("_", ".")):
+            continue
+        text = read(path)
+        items.append((path, frontmatter(text) or {}, text))
+    return items
+
+
+def check_cycle():
+    retros = ROOT / "harness" / "retros"
+    waiting = []
+    for path, meta, text in work_items():
+        status = meta.get("status", "")
+        for key, allowed in (("kind", WORK_KINDS), ("status", WORK_STATUSES), ("size", WORK_SIZES)):
+            if meta.get(key) not in allowed:
+                add("WARN", "work", rel(path), f"{key} is '{meta.get(key, '')}'. Use one of: {', '.join(allowed)} (harness/WORK-CYCLE.md).")
+        if status == "review":
+            waiting.append(path.stem)
+        feedback = md_section(text, "Feedback")
+        if status == "done" and not feedback:
+            add("ERROR", "cycle", rel(path), "The status is done, but the Feedback section is missing or empty. Get the owner's feedback on the demo, then do the retro (INV-006).")
+        if status == "done" and not (retros / path.name).exists():
+            add("ERROR", "cycle", rel(path), f"The status is done, but harness/retros/{path.name} does not exist (INV-002). Use the retro skill.")
+        definition = md_section(text, "Work definition") or ""
+        open_items = [l.strip() for l in definition.splitlines() if re.match(r"^\s*[-*+] \[ \]", l)]
+        if status in ("review", "done") and open_items:
+            add("ERROR", "cycle", rel(path), f"The status is {status}, but {len(open_items)} acceptance criteria are not checked ([ ]). Check each one with evidence, or record the change in Decisions. First: {open_items[0][:60]}")
+    if waiting:
+        add("INFO", "review", "harness/work", f"{len(waiting)} work items wait for the owner's feedback: {', '.join(waiting)}.")
+
+
+def register_entries(path: Path, prefix: str):
+    text = re.sub(r"```.*?```", "", read(path), flags=re.S)
+    for m in re.finditer(rf"^### ({prefix}-\d+)\b.*?(?=^### |^## |\Z)", text, re.M | re.S):
+        fields = {k.strip(): v.strip() for k, v in re.findall(r"^- ([^:\n]+):[ \t]*(.*)$", m.group(0), re.M)}
+        yield m.group(1), fields
+
+
+CRITERIA_FIELDS = ["Status", "Scope", "Content", "Apply when", "Do not apply when", "Background",
+                   "Expected effect", "Decided by", "Source", "History"]
+CASE_FIELDS = ["Status", "Question", "Decision", "Reason", "Core value item", "Decided by", "Revisit when"]
+DEFERRED_STATUSES = ("candidate", "deferred", "revisit", "resolved", "dropped")
+
+
+def check_registers():
+    path = ROOT / "docs" / "decisions" / "judgment-criteria.md"
+    seen = set()
+    for cid, fields in register_entries(path, "JC"):
+        if cid in seen:
+            add("WARN", "criteria", rel(path), f"{cid} occurs more than one time.")
+        seen.add(cid)
+        missing = [f for f in CRITERIA_FIELDS if not fields.get(f)]
+        if missing:
+            add("WARN", "criteria", rel(path), f"{cid} has no value for: {', '.join(missing)} (harness/REGISTERS.md).")
+        if fields.get("Status") and fields["Status"] not in ("adopted", "superseded"):
+            add("WARN", "criteria", rel(path), f"{cid} has the status '{fields['Status']}'. Only adopted or superseded criteria go here. Keep candidates in harness/learnings/inbox.md (INV-007).")
+
+    path = ROOT / "docs" / "decisions" / "value-core-cases.md"
+    for vid, fields in register_entries(path, "VC"):
+        status = fields.get("Status", "")
+        if status not in ("candidate", "adopted", "superseded"):
+            add("WARN", "cases", rel(path), f"{vid} has the status '{status}'. Use candidate, adopted, or superseded.")
+        if status == "adopted":
+            missing = [f for f in CASE_FIELDS if not fields.get(f)]
+            if missing:
+                add("WARN", "cases", rel(path), f"{vid} is adopted but has no value for: {', '.join(missing)}.")
+
+    path = ROOT / "docs" / "decisions" / "deferred-issues.md"
+    waiting = {"candidate": 0, "deferred": 0}
+    for did, fields in register_entries(path, "D"):
+        if not fields.get("Revisit when"):
+            add("WARN", "deferred", rel(path), f"{did} has no 'Revisit when'. Write an event that you can see, or decide it now.")
+        status = fields.get("Status", "")
+        if status not in DEFERRED_STATUSES:
+            add("WARN", "deferred", rel(path), f"{did} has the status '{status}'. Use one of: {', '.join(DEFERRED_STATUSES)}.")
+        elif status == "revisit":
+            add("WARN", "deferred", rel(path), f"{did} met its condition (revisit). Ask the owner to decide it.")
+        elif status in waiting:
+            waiting[status] += 1
+    if waiting["candidate"] or waiting["deferred"]:
+        add("INFO", "deferred", rel(path), f"{waiting['deferred']} deferred issues, {waiting['candidate']} candidates for the owner's decision.")
+
+
+ARTIFACTS = {"prototype": ["brief", "plan"], "product": ["brief", "requirements", "plan", "release-checklist"]}
+
+
+def check_lifecycle():
+    product = ROOT / "docs" / "product"
+    if not product.is_dir():
+        return
+    states = {}
+    for path in sorted(product.glob("*.md")):
+        text = read(path)
+        meta = frontmatter(text)
+        if meta is None or "artifact" not in meta:
+            continue
+        if len(text.splitlines()) > DOC_LINES:
+            add("WARN", "length", rel(path), f"The artifact has more than {DOC_LINES} lines. Use the distill skill or split it by area.")
+        status = meta.get("status", "")
+        states[meta["artifact"]] = status
+        if status not in ("draft", "approved", "superseded"):
+            add("WARN", "lifecycle", rel(path), f"status is '{status}'. Use draft, approved, or superseded (harness/LIFECYCLE.md).")
+        if status == "approved":
+            if not re.match(r"^human:\S+", meta.get("approved_by", "")) or not parse_date(meta.get("approved_at", "")):
+                add("WARN", "lifecycle", rel(path), "The artifact is approved, but approved_by (human:<id>) or approved_at (YYYY-MM-DD) is missing (INV-007).")
+    track = (frontmatter(read(product / "brief.md")) or {}).get("track") or "product"
+    needed = [a for a in ARTIFACTS.get(track, ARTIFACTS["product"]) if a != "release-checklist"]
+    missing = [a for a in needed if states.get(a) != "approved"]
+    for path, meta, _ in work_items():
+        if meta.get("kind") == "slice" and meta.get("status") in ("in_progress", "review") and missing:
+            if meta.get("lifecycle_override"):
+                add("INFO", "lifecycle", rel(path), f"Slice work before the approval of {', '.join(missing)}, with the owner's override.")
+            else:
+                add("WARN", "lifecycle", rel(path), f"Slice work is active, but these artifacts are not approved: {', '.join(missing)} (INV-009). If the owner decided to skip them, write lifecycle_override: <the owner's words> in the frontmatter.")
+
+
+def app_checks():
+    """(always commands, run commands, ignore patterns) from harness/app-checks.txt."""
+    always, run, ignore = [], [], []
+    for line in read(ROOT / "harness" / "app-checks.txt").splitlines():
+        line = line.strip()
+        for key, target in (("always:", always), ("run:", run), ("ignore:", ignore)):
+            if line.startswith(key) and line[len(key):].strip():
+                target.append(line[len(key):].strip())
+    return always, run, ignore
+
+
+def is_app_file(name: str, ignore: list) -> bool:
+    if re.search(NON_APP, name):
+        return False
+    for pattern in ignore:
+        try:
+            if re.search(pattern, name):
+                return False
+        except re.error:
+            continue
+    return True
+
+
+def changed_app_files() -> list:
+    _, _, ignore = app_checks()
+    if git("rev-parse", "--git-dir") is None:
+        # No git: treat every application file as changed.
+        return sorted(n for n in repo_files() if is_app_file(n, ignore))
+    base = None
+    for ref in ("origin/main", "main", "origin/master", "master"):
+        out = git("merge-base", "HEAD", ref)
+        if out:
+            base = out.strip()
+            break
+    names = set()
+    diff = git("diff", "--name-only", base) if base else git("diff", "--name-only", "HEAD")
+    if diff is None and not base:
+        # No commit yet: every file is new.
+        diff = git("ls-files", "--cached")
+    for chunk in (diff, git("ls-files", "--others", "--exclude-standard")):
+        if chunk:
+            names.update(n for n in chunk.splitlines() if n)
+    return sorted(n for n in names if is_app_file(n, ignore))
+
+
+def check_app_checks(files):
+    always, run, ignore = app_checks()
+    if always or run:
+        return
+    apps = [n for n in files if is_app_file(n, ignore)]
+    if apps:
+        add("WARN", "appchecks", "harness/app-checks.txt", f"{len(apps)} application files exist (for example {apps[0]}), but harness/app-checks.txt has no command. The S0 slice writes the build, lint, and test commands (harness/LIFECYCLE.md).")
+
+
+def check_gardening():
+    days = int(os.environ.get("HARNESS_GARDENING_DAYS", "14"))
+    dates = []
+    for path, meta, _ in work_items():
+        if meta.get("kind") == "gardening" and meta.get("status") in ("review", "done"):
+            m = re.match(r"^(\d{4})(\d{2})(\d{2})-", path.name)
+            d = parse_date(f"{m.group(1)}-{m.group(2)}-{m.group(3)}") if m else None
+            if d:
+                dates.append(d)
+    if dates:
+        last, what = max(dates), "the last gardening work item"
+    else:
+        try:
+            created = json.loads(read(ROOT / "harness" / "template.json") or "{}").get("created", "")
+        except ValueError:
+            created = ""
+        last, what = parse_date(created) or TODAY, "the creation of the harness (no gardening work item yet)"
+    if last + datetime.timedelta(days=days) < TODAY:
+        add("WARN", "gardening", "harness/HARNESS.md", f"More than {days} days since {what} ({last}). Use the harness-gardening skill.")
+
+
+# ---- One rule in one place, secrets, info ------------------------------------
+
+def harness_rule_files():
+    files = [ROOT / "AGENTS.md"]
+    files += sorted((ROOT / "harness").glob("*.md"))
+    files += sorted((ROOT / "harness" / "templates").glob("*.md"))
+    files += sorted((ROOT / ".agents" / "skills").glob("*/SKILL.md"))
+    files += sorted((ROOT / ".claude" / "agents").glob("*.md"))
+    return [f for f in files if f.is_file()]
+
+
+def sentences(text: str):
+    for line in strip_code(text).splitlines():
+        line = line.strip()
+        if not line or line.startswith((">", "#", "|-", "<!--", "|")):
+            continue
+        line = re.sub(r"^[-*+]\s+|^\d+\.\s+|\*\*", "", line)
+        for s in re.split(r"(?<=[。．.!?！？])\s+", line):
+            s = re.sub(r"\s+", " ", s).strip(" |")
+            if s and "{{" not in s:
+                yield s
+
+
+def check_harness_duplicates():
+    limit = int(os.environ.get("HARNESS_DUPLICATE_CHARS", "40"))
+    seen = {}
+    for path in harness_rule_files():
+        for s in set(sentences(read(path))):
+            if len(s) >= limit:
+                seen.setdefault(s, set()).add(path)
+    pairs = {}
+    for s, paths in seen.items():
+        if len(paths) > 1:
+            pairs.setdefault(tuple(sorted(rel(p) for p in paths)), []).append(s)
+    for key, items in sorted(pairs.items()):
+        add("WARN", "hduplicate", key[0], f"{len(items)} long sentences are also in {', '.join(key[1:])}. Keep the rule in one file and refer to its ID (INV-004). Example: {items[0][:70]}")
+
+
+REQ_ID = re.compile(r"\b(?:FR|NFR|AC|US)-\d+(?:\.\d+)?\b")
+
+
+def check_dropped(files):
+    """Accepted review findings that name a requirement must leave a trace in the product (check: dropped)."""
+    reviews = ROOT / "harness" / "reviews"
+    if not reviews.is_dir():
+        return
+    wanted = {}
+    for path in sorted(reviews.glob("*.md")):
+        for line in read(path).splitlines():
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            if line.lstrip().startswith("|") and len(cells) > 1 and cells[-1].lower().startswith("accept"):
+                for rid in REQ_ID.findall(line):
+                    wanted.setdefault(rid, rel(path))
+    if not wanted:
+        return
+    corpus = []
+    for name in files:
+        if name.startswith("harness/") or (name.startswith("docs/") and not name.startswith("docs/product/")):
+            continue
+        corpus.append(read(ROOT / name))
+    text = "\n".join(corpus)
+    for rid, source in sorted(wanted.items()):
+        if not re.search(r"\b" + re.escape(rid) + r"\b", text):
+            add("WARN", "dropped", source, f"{rid} is in an accepted finding, but no product document, test, or code contains it. Add it, or record why it was dropped.")
+
+
+def provisional() -> list:
+    """Lines with a provisional decision P-<n> in docs/product/ and in work items that are not done."""
+    out = []
+    paths = sorted((ROOT / "docs" / "product").glob("*.md")) if (ROOT / "docs" / "product").is_dir() else []
+    paths += [p for p, meta, _ in work_items() if meta.get("status") not in ("done", "cancelled")]
+    for path in paths:
+        for n, line in enumerate(read(path).splitlines(), 1):
+            if re.search(r"\bP-\d+\b", line) and not line.lstrip().startswith("<!--"):
+                out.append(f"{rel(path)}:{n}: {line.strip()[:160]}")
+    return out
+
+
+def check_inv_refs():
+    defined = set(re.findall(r"^## (INV-\d+)", read(ROOT / "harness" / "INVARIANTS.md"), re.M))
+    if not defined:
+        return
+    docs = [p for d in ("decisions", "product", "knowledge") for p in sorted((ROOT / "docs" / d).rglob("*.md"))]
+    for path in harness_rule_files() + docs:
+        for ref in sorted(set(re.findall(r"\bINV-\d+\b", read(path))) - defined):
+            add("ERROR", "invref", rel(path), f"{ref} is not defined in harness/INVARIANTS.md.")
+
+
+SECRET_PATTERNS = [
+    ("AWS access key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
+    ("Google API key", re.compile(r"\bAIza[0-9A-Za-z_\-]{35}\b")),
+    ("GitHub token", re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36}\b")),
+    ("GitHub token", re.compile(r"\bgithub_pat_[A-Za-z0-9_]{50,}\b")),
+    ("Slack token", re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{10,}\b")),
+    ("API secret key", re.compile(r"\b(?:sk|rk)[-_](?:live|test|proj|ant)[-_](?=[A-Za-z_\-]*\d)[A-Za-z0-9_\-]{32,}")),
+    ("private key", re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----")),
+]
+
+
+ALLOW_SECRET = "harness:allow-" + "secret"  # Inline marker for a test value on the same line.
+
+
+def check_secrets(files):
+    for name in files:
+        path = ROOT / name
+        try:
+            if path.stat().st_size > 1_000_000:
+                continue
+            data = path.read_bytes()
+        except OSError:
+            continue
+        if b"\0" in data[:4096]:
+            continue
+        text = data.decode("utf-8", "replace")
+        found = None
+        for label, pattern in SECRET_PATTERNS:
+            for m in pattern.finditer(text):
+                start = text.rfind("\n", 0, m.start()) + 1
+                end = text.find("\n", m.end())
+                if "EXAMPLE" in m.group(0) or ALLOW_SECRET in text[start:end if end >= 0 else len(text)]:
+                    continue
+                found = (label, m)
+                break
+            if found:
+                break
+        if found:
+            label, m = found
+            line = text.count("\n", 0, m.start()) + 1
+            add("ERROR", "secret", f"{name}:{line}", f"A secret pattern ({label}) is in this file (INV-003). Remove it and use an environment variable, or mark a test value with {ALLOW_SECRET} on the same line.")
+
+
+def check_info():
+    inv = read(ROOT / "harness" / "INVARIANTS.md")
+    n = sum(1 for l in inv.splitlines() if l.startswith("- Enforced by:") and "[not yet enforced]" in l)
+    if n:
+        add("INFO", "enforce", "harness/INVARIANTS.md", f"{n} invariants have no enforcement.")
+    oq = read(ROOT / "harness" / "state" / "open-questions.md")
+    n = sum(1 for l in oq.splitlines() if l.startswith("| Q-") and "| open" in l)
+    if n:
+        add("INFO", "questions", "harness/state/open-questions.md", f"There are {n} open questions.")
+    up = ROOT / "harness" / "upstream"
+    n = sum(1 for p in up.glob("*.md") if (frontmatter(read(p)) or {}).get("status") == "proposed") if up.is_dir() else 0
+    if n:
+        add("INFO", "upstream", "harness/upstream", f"{n} upstream proposals wait for the template owner.")
+
+
+def by_code(items) -> str:
+    counts = {}
+    for _, code, _, _ in items:
+        counts[code] = counts.get(code, 0) + 1
+    return f" ({', '.join(f'{c} {n}' for c, n in sorted(counts.items()))})" if counts else ""
+
+
+def main() -> int:
+    args = set(sys.argv[1:])
+    if "--changed-app-files" in args:
+        for name in changed_app_files():
+            print(name)
+        return 0
+    if "--provisional" in args:
+        lines = provisional()
+        print("\n".join(lines) if lines else "No provisional decisions.")
+        return 0
+    files = repo_files()
+    lines = check_budget()
+    check_links()
+    check_knowledge()
+    check_skills()
+    check_hooks()
+    check_manifest()
+    candidates = check_inbox()
+    check_cycle()
+    check_registers()
+    check_lifecycle()
+    check_app_checks(files)
+    check_gardening()
+    check_dropped(files)
+    check_harness_duplicates()
+    check_inv_refs()
+    check_secrets(files)
+    check_info()
+    errors = [r for r in results if r[0] == "ERROR"]
+    warns = [r for r in results if r[0] == "WARN"]
+    if "--summary" in args:
+        if errors or warns:
+            print(f"harness-check: {len(errors)} errors{by_code(errors)} / {len(warns)} warnings{by_code(warns)}")
+        else:
+            print("harness-check: OK")
+        return 1 if errors else 0
+    for level, code, path, msg in results:
+        if "--quiet" in args and level == "INFO":
+            continue
+        print(f"{level:5} {code:10} {path}: {msg}")
+    if "--quiet" not in args:
+        print(f"harness-check: {lines} always-loaded lines / {candidates} learning candidates / "
+              f"{len(errors)} errors / {len(warns)} warnings")
+    if errors or ("--strict" in args and warns):
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

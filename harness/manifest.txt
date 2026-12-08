@@ -1,0 +1,36 @@
+# The files of the harness template, by kind. scripts/new-app and scripts/harness-sync read this file.
+#
+# core      The template owns the file or folder. harness-sync replaces it in an application.
+#           For a folder, it adds and replaces the template's files and keeps the application's other files.
+# block     A mixed file. The template owns only the text between the harness:core:begin and
+#           harness:core:end markers. The rest belongs to the application.
+# settings  .claude/settings.json. harness-sync replaces the hooks that point to harness/hooks/.
+#           It adds the permission rules that are new in the template and removes the rules that the
+#           template removed (applied_permissions in harness/template.json). It keeps the other entries.
+# retired   A path that an earlier template version had. harness-sync removes it.
+#
+# Application files that are not in this list (records, registers, knowledge, product documents,
+# harness/app-checks.txt, harness/fast-checks.txt, the CI workflow) come from harness/skeleton/ one time,
+# in scripts/new-app. The application changes them for its stack.
+
+block     CLAUDE.md
+core      .agents/skills/
+core      .claude/skills
+core      .claude/agents/reviewer.md
+core      harness/PRINCIPLES.md
+core      harness/WORK-CYCLE.md
+core      harness/LIFECYCLE.md
+core      harness/REGISTERS.md
+core      harness/ROUTING.md
+core      harness/VERSION
+core      harness/manifest.txt
+core      harness/hooks/
+core      harness/templates/
+core      scripts/verify
+core      scripts/harness-check
+core      scripts/diff-summary
+core      scripts/harness-sync
+block     AGENTS.md
+block     harness/INVARIANTS.md
+block     harness/guard-patterns.txt
+settings  .claude/settings.json

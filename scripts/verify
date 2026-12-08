@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# The only entry point for standard verification (INV-001).
+# On success it shows nothing and exits with 0. On failure it shows only the failures.
+#
+# 1. The harness rules: .claude/settings.json is valid JSON, scripts/harness-check has no ERROR.
+# 2. The application checks in harness/app-checks.txt:
+#      always: <command>   runs every time.
+#      run: <command>      runs only when application files changed (JC-2), because the Stop
+#                          hook runs this script at each stop.
+#      ignore: <regex>     paths that are not application files (in addition to the default list
+#                          in scripts/harness-check).
+#
+# VERIFY_APP=auto (default)  run the `run:` commands only when application files changed.
+# VERIFY_APP=all             always run them (CI, release-check).
+# VERIFY_APP=skip            never run them.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+status=0
+
+fail() {
+  echo "FAIL: $1"
+  echo "$2" | tail -n 40
+  status=1
+}
+
+run_check() {
+  local out
+  if ! out=$(bash -c "$1" 2>&1); then
+    fail "$1" "$out"
+  fi
+}
+
+# 1. Harness rules.
+if [ -f .claude/settings.json ]; then
+  if ! out=$(python3 -c "import json,sys; json.load(open('.claude/settings.json'))" 2>&1); then
+    fail ".claude/settings.json is not valid JSON" "$out"
+  fi
+fi
+if ! out=$(python3 scripts/harness-check --quiet 2>&1); then
+  fail "scripts/harness-check" "$(echo "$out" | grep '^ERROR')"
+fi
+
+# 2. Application checks.
+always=()
+run=()
+if [ -f harness/app-checks.txt ]; then
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line#"${line%%[![:space:]]*}"}"
+    case "$line" in
+      always:*) cmd="${line#always:}"; always+=("${cmd# }") ;;
+      run:*) cmd="${line#run:}"; run+=("${cmd# }") ;;
+    esac
+  done < harness/app-checks.txt
+fi
+
+for cmd in ${always[@]+"${always[@]}"}; do
+  run_check "$cmd"
+done
+
+case "${VERIFY_APP:-auto}" in
+  skip) need_app=0 ;;
+  all) need_app=1 ;;
+  auto)
+    if [ ${#run[@]} -gt 0 ] && [ -n "$(python3 scripts/harness-check --changed-app-files 2>/dev/null)" ]; then
+      need_app=1
+    else
+      need_app=0
+    fi
+    ;;
+  *)
+    echo "FAIL: VERIFY_APP must be auto, all, or skip (it is '${VERIFY_APP}')."
+    exit 1
+    ;;
+esac
+
+if [ "$need_app" = 1 ]; then
+  for cmd in ${run[@]+"${run[@]}"}; do
+    run_check "$cmd"
+  done
+fi
+
+exit $status

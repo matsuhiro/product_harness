@@ -1,0 +1,31 @@
+# Runs the standard verification (scripts/verify) for each pull request and each push to main.
+# The S0 slice adds the setup steps of the stack (language runtime, dependencies) before "Verify".
+name: harness-verify
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Add the setup steps of the stack here (for example actions/setup-node and npm ci).
+
+      - name: Verify
+        env:
+          VERIFY_APP: all
+        run: scripts/verify

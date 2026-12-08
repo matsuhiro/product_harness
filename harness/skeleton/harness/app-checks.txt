@@ -1,0 +1,9 @@
+# The application checks that scripts/verify runs. The S0 slice writes the real commands.
+#   always: <command>   runs every time (keep it fast).
+#   run: <command>      runs only when application files changed (JC-2). CI runs it always.
+#   ignore: <regex>     paths that are not application files.
+# Example for a Node.js project:
+#   run: npm run -s format:check
+#   run: npm run -s lint
+#   run: npm run -s typecheck
+#   run: npm test --silent

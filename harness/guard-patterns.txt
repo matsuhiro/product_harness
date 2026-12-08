@@ -1,0 +1,10 @@
+# Command patterns that the PreToolUse (Bash) hook refuses (INV-005).
+# Format: <regular expression> => <reason and a safe alternative>
+# If you add a pattern, write it in harness/CHANGELOG.md. Add project patterns after the core block.
+# harness:core:begin
+git\b.*\bpush\b.*\s(--force|-[a-zA-Z]*f[a-zA-Z]*)(\s|$) => Force push is not permitted. If it is necessary, ask a person first and use --force-with-lease.
+git\b.*\bpush\b.*\s\+\S => A push with a + refspec is a force push. Ask a person first.
+git\b.*\breset\b.*\s--hard\b => This operation deletes uncommitted work. Use git stash or a new branch.
+git\b.*\bclean\b.*\s(-[a-zA-Z]*f|--force) => This operation deletes untracked files. Show the list with git clean -n and ask a person.
+\brm\b(?=[^;&|]*\s(-[a-zA-Z]*[rR]|--recursive))[^;&|]*\s"?(/|~|\$HOME|\$\{HOME\})/?\*?"?(\s|$|[;&|]) => Recursive deletion of the root or home folder is not permitted.
+# harness:core:end

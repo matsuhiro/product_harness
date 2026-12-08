@@ -1,0 +1,3 @@
+# Fast checks that the PostToolUse hook runs for each changed file.
+# Format: <glob> => <command with {file}>. Keep each command under a few seconds.
+# Example: src/*.ts => npx eslint {file}

@@ -1,0 +1,396 @@
+#!/usr/bin/env python3
+"""harness-sync: bring the core harness files of an application up to the template version.
+
+Usage (in the application repository):
+  scripts/harness-sync [--from <template>] --check   # list the differences (exit 1 if there are any)
+  scripts/harness-sync [--from <template>] --diff    # also show a unified diff of each changed file
+  scripts/harness-sync [--from <template>] --apply   # write the changes
+
+The default template path is `template_path` in harness/template.local.json (not in git), or in
+harness/template.json for older applications. The kinds of files are defined in
+harness/manifest.txt of the template. The script never changes application files that are not
+in the manifest, never changes the text outside the core blocks, and never removes a folder or
+a file of a different type: it reports a conflict, and you merge it by hand.
+If a conflict stays, the script writes the other changes but does not change the version.
+Changes to .claude/settings.json and harness/hooks/ need the owner's approval (INV-008).
+The script uses only the Python standard library (3.9 or later).
+"""
+import argparse
+import datetime
+import difflib
+import filecmp
+import json
+import os
+import re
+import shutil
+import sys
+from pathlib import Path
+
+BEGIN, END = "harness:core:begin", "harness:core:end"
+SKIP = {"__pycache__", ".DS_Store"}
+UNRESOLVED = ("conflict", "block-missing", "settings-invalid", "criteria-conflict")
+GENERIC_MAX = 99  # Generic judgment criteria of the template use JC-1 to JC-99 (harness/REGISTERS.md).
+
+
+def read(p: Path) -> str:
+    try:
+        return p.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+
+
+def manifest(template: Path) -> list:
+    out = []
+    for line in read(template / "harness" / "manifest.txt").splitlines():
+        line = line.split("#", 1)[0].strip()
+        parts = line.split()
+        if len(parts) == 2:
+            out.append((parts[0], parts[1]))
+    return out
+
+
+def core_files(template: Path, path: str) -> list:
+    """Relative paths of the files (and symlinks) under one core entry of the template."""
+    src = template / path.rstrip("/")
+    if src.is_symlink() or src.is_file():
+        return [path.rstrip("/")]
+    out = []
+    if src.is_dir():
+        for p in sorted(src.rglob("*")):
+            if set(p.relative_to(template).parts) & SKIP:
+                continue
+            if p.is_file() or p.is_symlink():
+                out.append(p.relative_to(template).as_posix())
+    return out
+
+
+def same(a: Path, b: Path) -> bool:
+    if a.is_symlink() or b.is_symlink():
+        return a.is_symlink() and b.is_symlink() and os.readlink(a) == os.readlink(b)
+    if not b.exists():
+        return False
+    return filecmp.cmp(a, b, shallow=False) and (os.stat(a).st_mode & 0o111) == (os.stat(b).st_mode & 0o111)
+
+
+def kind_of(p: Path) -> str:
+    if p.is_symlink():
+        return "symlink"
+    if p.is_dir():
+        return "dir"
+    if p.exists():
+        return "file"
+    return "none"
+
+
+def blocked_parent(root: Path, relp: str):
+    """The first parent of relp (under root) that exists and is not a folder, or None."""
+    cur = root
+    for part in Path(relp).parts[:-1]:
+        cur = cur / part
+        if cur.exists() and not cur.is_dir():
+            return cur.relative_to(root).as_posix()
+    return None
+
+
+def copy(src: Path, dst: Path):
+    """Copy a file or a symlink. Never removes a folder (the caller reports a conflict)."""
+    if kind_of(dst) == "dir":
+        raise IsADirectoryError(f"{dst} is a folder. harness-sync does not remove folders.")
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if kind_of(dst) != "none":
+        dst.unlink()
+    if src.is_symlink():
+        os.symlink(os.readlink(src), dst)
+    else:
+        shutil.copy2(src, dst)
+
+
+def block_span(lines: list):
+    begin = next((i for i, l in enumerate(lines) if BEGIN in l), None)
+    end = next((i for i, l in enumerate(lines) if END in l), None)
+    if begin is None or end is None or end < begin:
+        return None
+    return begin, end
+
+
+def replace_block(target_text: str, template_text: str):
+    """The target text with the core block of the template. None if a marker is missing."""
+    t_lines = template_text.splitlines(keepends=True)
+    a_lines = target_text.splitlines(keepends=True)
+    ts, as_ = block_span(t_lines), block_span(a_lines)
+    if ts is None or as_ is None:
+        return None
+    return "".join(a_lines[:as_[0]] + t_lines[ts[0]:ts[1] + 1] + a_lines[as_[1] + 1:])
+
+
+def is_harness_hook(hook: dict) -> bool:
+    return "harness/hooks/" in str(hook.get("command", ""))
+
+
+def template_permissions(template: dict) -> dict:
+    return {k: list(v) for k, v in (template.get("permissions") or {}).items() if isinstance(v, list)}
+
+
+def merge_settings(app: dict, template: dict, previous=None) -> dict:
+    """The application settings with the template's harness hooks and permission rules.
+
+    previous: the template permission rules of the last sync (applied_permissions in
+    harness/template.json). With it, the merge adds only the rules that are new in the template
+    and removes the rules that the template removed. A rule that the application removed stays
+    removed. Without it (older applications), the merge adds all missing template rules.
+    """
+    out = json.loads(json.dumps(app))
+    hooks = out.setdefault("hooks", {})
+    for event in list(hooks):
+        groups = []
+        for group in hooks[event]:
+            kept = [h for h in group.get("hooks", []) if not is_harness_hook(h)]
+            if kept:
+                group = dict(group)
+                group["hooks"] = kept
+                groups.append(group)
+        hooks[event] = groups
+    for event, groups in (template.get("hooks") or {}).items():
+        for group in groups:
+            harness = [h for h in group.get("hooks", []) if is_harness_hook(h)]
+            if harness:
+                g = dict(group)
+                g["hooks"] = harness
+                hooks.setdefault(event, []).append(g)
+    for event in [e for e, g in hooks.items() if not g]:
+        del hooks[event]
+    perms = out.setdefault("permissions", {})
+    for key, rules in (template.get("permissions") or {}).items():
+        if isinstance(rules, list):
+            current = perms.setdefault(key, [])
+            before = None if previous is None else previous.get(key, [])
+            for r in rules:
+                if r not in current and (before is None or r not in before):
+                    current.append(r)
+            if before is not None:
+                perms[key] = [r for r in current if r in rules or r not in before]
+        elif key not in perms:
+            perms[key] = rules
+    for key, value in template.items():
+        if key not in out:
+            out[key] = value
+    return out
+
+
+def criteria(text: str) -> dict:
+    """{number: (title line, section text)} of the JC sections of a register."""
+    text = re.sub(r"```.*?```", "", text, flags=re.S)
+    out = {}
+    for m in re.finditer(r"^### JC-(\d+)\b(.*?)$.*?(?=^### |^## |\Z)", text, re.M | re.S):
+        out[int(m.group(1))] = (m.group(2).lstrip(": ").strip(), m.group(0).rstrip() + "\n")
+    return out
+
+
+def generic_criteria(template: Path) -> dict:
+    reg = criteria(read(template / "docs" / "decisions" / "judgment-criteria.md"))
+    return {n: v for n, v in reg.items() if n <= GENERIC_MAX
+            and re.search(r"^- Status: adopted\s*$", v[1], re.M) and re.search(r"^- Scope: generic\s*$", v[1], re.M)}
+
+
+def as_candidate(section: str, version: str) -> str:
+    """A generic criterion of the template as a candidate: the owner adopts it (INV-007)."""
+    section = re.sub(r"^- Status: adopted\s*$", "- Status: candidate", section, count=1, flags=re.M)
+    note = f"Proposed by harness-sync from the template {version} on {datetime.date.today().isoformat()}."
+    return re.sub(r"^- History: (.*)$", lambda h: f"- History: {h.group(1).rstrip('.')}. {note}", section, count=1, flags=re.M)
+
+
+def render(template: Path, relp: str, values: dict):
+    """The skeleton copy of relp with the placeholders replaced and the core block filled, or None."""
+    src = template / "harness" / "skeleton" / relp
+    if not src.is_file():
+        return None
+    text = read(src)
+    for key, value in values.items():
+        text = text.replace(key, value)
+    filled = replace_block(text, read(template / relp))
+    return filled if filled is not None else text
+
+
+def plan(template: Path, app: Path, info=None) -> list:
+    """A list of (action, relative path, new content, source path, or note)."""
+    info = info or {}
+    version = read(template / "harness" / "VERSION").strip() or "unknown"
+    values = {"{{APP_NAME}}": info.get("name") or app.name, "{{OWNER}}": info.get("owner") or "owner",
+              "{{DATE}}": datetime.date.today().isoformat(), "{{TEMPLATE_VERSION}}": version,
+              "{{DESCRIPTION}}": "(Write one paragraph about the application.)",
+              "{{LANGUAGE}}": info.get("language") or "Japanese"}
+    actions = []
+    for kind, path in manifest(template):
+        if kind == "core":
+            for relp in core_files(template, path):
+                src, dst = template / relp, app / relp
+                parent = blocked_parent(app, relp)
+                if parent:
+                    actions.append(("conflict", relp, f"{parent} is not a folder"))
+                elif kind_of(dst) == "none":
+                    actions.append(("add", relp, src))
+                elif kind_of(dst) != kind_of(src):
+                    actions.append(("conflict", relp, f"the template has a {kind_of(src)}, the application has a {kind_of(dst)}"))
+                elif not same(src, dst):
+                    actions.append(("update", relp, src))
+        elif kind == "block":
+            src, dst = template / path, app / path
+            if kind_of(dst) == "none":
+                rendered = render(template, path, values)
+                actions.append(("add", path, rendered if rendered is not None else src))
+                continue
+            if kind_of(dst) != "file":
+                actions.append(("conflict", path, f"the application has a {kind_of(dst)}"))
+                continue
+            new = replace_block(read(dst), read(src))
+            if new is None:
+                actions.append(("block-missing", path, None))
+            elif new != read(dst):
+                actions.append(("block", path, new))
+        elif kind == "settings":
+            src, dst = template / path, app / path
+            if not dst.exists():
+                actions.append(("add", path, src))
+                continue
+            try:
+                merged = merge_settings(json.loads(read(dst)), json.loads(read(src)), info.get("applied_permissions"))
+            except ValueError as exc:
+                actions.append(("settings-invalid", path, str(exc)))
+                continue
+            new = json.dumps(merged, indent=2, ensure_ascii=False) + "\n"
+            if json.loads(new) != json.loads(read(dst)):
+                actions.append(("settings", path, new))
+        elif kind == "retired":
+            dst = app / path.rstrip("/")
+            if dst.exists() or dst.is_symlink():
+                actions.append(("retire", path, None))
+    actions.extend(plan_criteria(template, app, version))
+    return actions
+
+
+def plan_criteria(template: Path, app: Path, version: str) -> list:
+    """Generic criteria of the template that the application register does not have."""
+    reg_path = app / "docs" / "decisions" / "judgment-criteria.md"
+    if not reg_path.is_file():
+        return []
+    have = criteria(read(reg_path))
+    out, new = [], []
+    for n, (title, section) in sorted(generic_criteria(template).items()):
+        if n not in have:
+            new.append(as_candidate(section, version))
+        elif have[n][0] != title:
+            out.append(("criteria-conflict", f"docs/decisions/judgment-criteria.md JC-{n}",
+                        f"the template JC-{n} is '{title}'. Renumber an application criterion to JC-101 or higher, or take in the new title"))
+    if new:
+        text = read(reg_path).rstrip() + "\n\n" + "\n".join(new)
+        out.append(("criteria", "docs/decisions/judgment-criteria.md", text))
+    return out
+
+
+def show_diff(app: Path, action, relp, payload):
+    old = read(app / relp).splitlines(keepends=True) if (app / relp).is_file() else []
+    if isinstance(payload, Path):
+        if payload.is_symlink():
+            print(f"--- {relp}: symlink to {os.readlink(payload)}")
+            return
+        new = read(payload).splitlines(keepends=True)
+    elif isinstance(payload, str):
+        new = payload.splitlines(keepends=True)
+    else:
+        new = []
+    sys.stdout.writelines(difflib.unified_diff(old, new, f"a/{relp}", f"b/{relp}"))
+
+
+def apply(app: Path, actions: list):
+    for action, relp, payload in actions:
+        dst = app / relp.rstrip("/")
+        if action in ("add", "update") and isinstance(payload, Path):
+            copy(payload, dst)
+        elif action in ("block", "settings", "criteria") or (action == "add" and isinstance(payload, str)):
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_text(payload, encoding="utf-8")
+        elif action == "retire":
+            if dst.is_dir() and not dst.is_symlink():
+                shutil.rmtree(dst)
+            else:
+                dst.unlink()
+
+
+def load_json(p: Path) -> dict:
+    try:
+        data = json.loads(read(p) or "{}")
+    except ValueError:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Sync the core harness files from the template.")
+    ap.add_argument("--from", dest="source", help="path of the template repository")
+    ap.add_argument("--to", dest="target", default=str(Path(__file__).absolute().parent.parent),
+                    help="path of the application repository (default: this repository)")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true")
+    mode.add_argument("--diff", action="store_true")
+    mode.add_argument("--apply", action="store_true")
+    args = ap.parse_args()
+
+    app = Path(args.target).resolve()
+    info_path = app / "harness" / "template.json"
+    local_path = app / "harness" / "template.local.json"
+    info, local = load_json(info_path), load_json(local_path)
+    if info.get("role") == "template":
+        print("This repository is the template. Run harness-sync in an application repository.", file=sys.stderr)
+        return 2
+    source = args.source or local.get("template_path") or info.get("template_path")
+    if not source:
+        print("No template path. Give --from <template> or set template_path in harness/template.local.json.", file=sys.stderr)
+        return 2
+    template = Path(source).expanduser().resolve()
+    if not (template / "harness" / "manifest.txt").is_file() or \
+            load_json(template / "harness" / "template.json").get("role") != "template":
+        print(f"{template} is not a harness template (harness/manifest.txt, or role 'template' in harness/template.json, is missing).", file=sys.stderr)
+        return 2
+    if template == app:
+        print("The template and the application are the same folder.", file=sys.stderr)
+        return 2
+
+    new_version = read(template / "harness" / "VERSION").strip() or "unknown"
+    actions = plan(template, app, info)
+    print(f"Template {template} version {new_version}. This application: version {info.get('version', 'unknown')}.")
+    if not actions:
+        print("The core harness files are the same as the template.")
+        return 0
+    notes = {"block-missing": "the core block markers are missing: merge by hand",
+             "settings-invalid": "not valid JSON", "criteria": "new generic criteria as candidates: the owner adopts or rejects each (INV-007)"}
+    for action, relp, payload in actions:
+        note = payload if action in UNRESOLVED and isinstance(payload, str) else notes.get(action, "")
+        if action == "block-missing":
+            note = notes[action]
+        print(f"  {action:17} {relp}{' (' + note + ')' if note else ''}")
+        if args.diff and action not in UNRESOLVED + ("retire",):
+            show_diff(app, action, relp, payload)
+    unresolved = [a for a in actions if a[0] in UNRESOLVED]
+    if not args.apply:
+        print("Run again with --apply to write the changes. Review the diff first (--diff).")
+        return 1
+    apply(app, [a for a in actions if a[0] not in UNRESOLVED])
+    local["template_path"] = str(template)
+    local_path.parent.mkdir(parents=True, exist_ok=True)
+    local_path.write_text(json.dumps(local, indent=2) + "\n", encoding="utf-8")
+    if unresolved:
+        print(f"Applied the other changes. {len(unresolved)} items need a merge by hand (above). "
+              "The version in harness/template.json did not change. Merge them, then run --apply again.")
+        return 1
+    info.pop("template_path", None)
+    info.update({"version": new_version, "synced_at": datetime.date.today().isoformat(),
+                 "applied_permissions": template_permissions(load_json(template / ".claude" / "settings.json"))})
+    info.setdefault("role", "application")
+    info_path.parent.mkdir(parents=True, exist_ok=True)
+    info_path.write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
+    print(f"Applied. harness/template.json now names version {new_version}. Add a row to harness/CHANGELOG.md and run scripts/verify.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,13 @@
+# Harness: the local event log (it can contain prompts of the owner).
+harness/events.jsonl
+# Personal Claude Code settings.
+.claude/settings.local.json
+# Local secrets.
+.env
+.env.*
+!.env.example
+# Python and OS files.
+__pycache__/
+.DS_Store
+# Harness: the local template path (harness-sync).
+harness/template.local.json
