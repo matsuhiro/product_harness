@@ -2,7 +2,7 @@
 id: 20261208-harness-build
 title: Build the generic application harness from an earlier harness of the owner
 kind: harness
-status: review
+status: done
 size: large
 ---
 
@@ -120,12 +120,13 @@ size: large
 
 ## Feedback
 
-- 2026-12-08, human:matsuhiro: the source project is private. Remove all its information from this repository (the origin record, the name, the details).
+- 2026-12-08, human:matsuhiro: "commit and push" to `github.com/matsuhiro/product_harness` (public). Pushed `47cbc91`.
+- 2026-12-08, human:matsuhiro: the source project is private. Remove all its information from this repository (the origin record, the name, the details). Do not let anything about what it is go outside. Done: 14 files, one new commit `0078dfc`. The owner replaced `47cbc91` with a force push. The old commit stays reachable on GitHub by its SHA. The owner accepted this: "not so confidential".
 - 2026-12-08, human:matsuhiro: "OK" to the demonstration (goal, result, verification, open items, decisions). The questions about the brief, the owner id, and L-1 are asked one at a time in `retro`.
 
 ## Handoff
 
-- Current state: all files written, review findings corrected, self-test and verify pass. Status `review`.
-- Not complete: the owner's decisions in the retrospective (L-1, L-2). The brief is approved and the owner id is confirmed.
+- Current state: done. Retrospective: `harness/retros/20261208-harness-build.md`.
+- Not complete: the decisions on D-2 to D-4 (candidates in `docs/decisions/deferred-issues.md`). The brief is approved, the owner id is confirmed, JC-8 and JC-9 are adopted, L-3 is rejected.
 - Known problems: see `docs/decisions/deferred-issues.md` (D-1 to D-4).
-- Next step: `retro` step 6 to 10 (`harness/retros/20261208-harness-build.md`).
+- Next step: decide D-2 to D-4 (at the first gardening at the latest). Start the first application with `scripts/new-app`.

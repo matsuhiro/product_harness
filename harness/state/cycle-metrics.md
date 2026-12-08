@@ -4,3 +4,4 @@ One row for each work item, written in `retro` step 9. The rules are in [../REGI
 
 | Date | Work item | Kind | Size | Corrections | Added instructions | Demo rounds | Criteria applied | Criteria agreed | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-08 | 20261208-harness-build | harness | large | 1 | 1 | 1 | 5 | 2 | Correction: remove the private source project from the public repository. Added instruction: commit and push. Criteria agreed: JC-8, JC-9. L-3 rejected. D-1 deferred. D-2 to D-4 not decided. |

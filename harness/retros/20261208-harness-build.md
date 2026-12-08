@@ -9,7 +9,7 @@
 
 | Type | Description | Evidence |
 | --- | --- | --- |
-| Correction from the owner | None. | The conversation: three answers at the start, "OK" after the demonstration. |
+| Correction from the owner | The first push put the name and the details of the private source project into a public repository. The owner asked to remove all of it. | The conversation: three answers at the start, "OK" after the demonstration. |
 | Verification failure or rework | The first self-test run found 4 defects (INV IDs in headings, links to a brief that did not exist, duplicate rule sentences). The independent reviewer found 2 High, 9 Medium, 12 Low. The High findings were data loss in `scripts/harness-sync`: it removed a real `.claude/skills/` folder, replaced `CLAUDE.md`, and replaced the CI setup of the application. | Work item "Progress" and "Evidence" (H1 to L12). |
 | Information that was not available | None that stopped the work. The owner id came from an earlier project (P-4). | Work item "Decisions". |
 | Knowledge that did not help or was wrong | None found. | |
@@ -30,6 +30,7 @@
 | The sync removed a real folder and replaced `CLAUDE.md` (H1) | The design thought of core files as owned only by the template. Nobody listed what an application can put at the same path. | C | L-2: a criterion for tools that write into shared files. `test_sync_safety` now has the cases. |
 | The sync replaced the CI setup of the application (H2) | The CI workflow was core, but applications must add setup steps to it. One owner per file was not checked for the CI file. | C | L-2. The workflow moved to the skeleton (DEC-3). |
 | The sync added removed permission rules again (M1) | The merge had no record of the previous sync, so it could not tell "the owner removed it" from "it is new". | E | `applied_permissions` and its self-test cases. |
+| Private information of the source project went to a public repository | Nobody asked if the source project was private. No check looked for its name before the commit and the push. | A | L-3: a local list of private words that `scripts/harness-check` looks for in tracked files. |
 | The AI changed JC-7 by itself (M6) | The owner's request for one round of questions was different from JC-7. The AI changed the criterion instead of proposing an update. REGISTERS says: obey the request, propose an update in the retrospective. | B | `harness-check` finds a candidate in the criteria register. L-1 is the proposal. |
 
 ## Judgment criteria candidates
@@ -39,7 +40,8 @@
 
 ## Learning candidates
 
-- None more than L-1 and L-2. The other findings have corrections and self-test cases already (work item "Evidence"). The open issues are D-1 to D-4 in `docs/decisions/deferred-issues.md`.
+- L-3 (Type: check): a local, git-ignored list of private words. `scripts/harness-check` reports an ERROR for each one in a tracked file. Rejected by the owner (2026-12-08).
+- Other than L-1 to L-3: none. The other findings have corrections and self-test cases already (work item "Evidence"). The open issues are D-1 to D-4 in `docs/decisions/deferred-issues.md`.
 
 ## One-time items
 
