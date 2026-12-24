@@ -15,7 +15,7 @@ A model and its harness work as one unit. When the model or a primary tool chang
 
 | Date | Main model | Template version | Notes |
 | --- | --- | --- | --- |
-| {{DATE}} | (fill in) | {{TEMPLATE_VERSION}} | Created with scripts/new-app. |
+| {{DATE}} | (fill in the name and the model ID) | {{TEMPLATE_VERSION}} | Created with scripts/new-app. |
 
 ## Structure
 
@@ -36,7 +36,7 @@ A model and its harness work as one unit. When the model or a primary tool chang
 | End of each lifecycle phase | Merge decisions into the knowledge | `distill` |
 | Every 14 days | Review of the harness | `harness-gardening` (`harness-check` warns after 14 days) |
 | New template version | Sync the core files | `harness-sync` (gardening step 7) |
-| Update of the model or a primary tool | Compare and remove scaffolding | `harness-gardening` step 8 |
+| Update of the model or a primary tool | Compare and remove scaffolding | `harness-gardening` step 8 (the SessionStart hook shows a model ID that is not in this file) |
 
 ## Open questions
 

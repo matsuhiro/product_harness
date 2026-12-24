@@ -15,7 +15,7 @@ size: {{small | normal | large}}
 
 - Goal: 
 - Non-goals: 
-- Acceptance criteria (3 to 7, each one testable):
+- Acceptance criteria (each one testable):
   - [ ] 
 - Verification: `scripts/verify` and 
 - Points where human approval is necessary: 
@@ -28,7 +28,7 @@ size: {{small | normal | large}}
 
 ## Decisions
 
-<!-- Small decisions: one row. Important decisions: one subsection each (work-start step 7). -->
+<!-- Small decisions: one row. Important decisions: one subsection each (the work-start skill, "During the work"). -->
 
 | Decision | Reason | Decided by |
 | --- | --- | --- |
@@ -49,6 +49,10 @@ size: {{small | normal | large}}
 
 - 
 
+## Problems of the environment or the harness
+
+<!-- A missing file, a credential, a tool that failed without a message, a rule that was wrong or cost work for nothing. "none" if there is nothing. -->
+
 ## Demo
 
 <!-- Written by the demo skill: the goal, the requirement table (status and evidence), and links. -->
@@ -58,6 +62,8 @@ size: {{small | normal | large}}
 <!-- The owner's feedback after the demo, short, with the date (INV-006). -->
 
 ## Handoff
+
+<!-- Only if the work stops before it is complete. -->
 
 - Current state: 
 - Not complete: 

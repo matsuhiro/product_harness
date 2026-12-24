@@ -113,3 +113,15 @@ JC-1 to JC-7 came from an earlier project of the owner, where the owner adopted 
 - Decided by: human:matsuhiro, 2026-12-08
 - Source: `harness/retros/20261208-harness-build.md` (L-2)
 - History: none.
+
+### JC-10: Before you add a shortcut around a process, list each duty of that process and mark it as kept, moved, or dropped
+- Status: adopted
+- Scope: generic
+- Content: When you add a shortcut or an exception that skips a process, or make a procedure shorter, first list each duty of the old text (reviews, approvals, checks, records, updates). Mark each one as kept, moved, or dropped, with the reason.
+- Apply when: You add a short form, an exception, or a bypass to a process, or you rewrite a procedure to make it shorter.
+- Do not apply when: A correction of words that does not change what the reader does.
+- Background: In product_harness, the first text of direct work skipped the independent review of code that deletes data, the approval lists, and the knowledge update. The author did not see it. Test runs and a reviewer found it.
+- Expected effect: A review of a shortcut finds no duty that was dropped without a decision.
+- Decided by: human:matsuhiro, 2026-12-24
+- Source: `harness/retros/20261224-unhobble-harness.md` (L-4)
+- History: none.

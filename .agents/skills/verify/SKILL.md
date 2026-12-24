@@ -1,26 +1,36 @@
 ---
 name: verify
-description: Use this skill to verify a change before you say that the work is complete. It runs scripts/verify, repairs failures, records evidence for each acceptance criterion in the work file, updates the related knowledge, and sends harness changes to an independent reviewer.
+description: Use this skill one time when the work of a work item is finished, before the demonstration. It checks the finished work against each acceptance criterion with evidence, handles failures of scripts/verify, updates the related knowledge, and says which changes get an independent review.
 ---
 
 # verify
 
-A change does not always do what the owner asked. This skill makes sure that it does.
+This is the one completion check of a work item. It answers one question: does the finished work meet its acceptance criteria? You can run tests and `scripts/verify` at any time during the work. That does not need this skill.
 
-1. Run `scripts/verify`.
-2. If it shows a failure, find the cause and correct it. Run `scripts/verify` again. Do not start the next task while it shows a failure (INV-001).
-3. Examine each acceptance criterion in the work file. Use a method that gives a clear result: a command, a test, or an operation in the user interface (a screenshot from the browser or the simulator).
-4. Write the results in "Evidence": the command and the important part of the output. Set `[x]` only for a criterion with evidence.
-5. If you cannot verify a criterion, write that. Do not mark a criterion as complete from a guess.
-6. If the same type of failure occurs again, write it in "Evidence". The retrospective can make it a learning candidate.
-7. If the work revised a document with input from a different source, make the table of PRINCIPLES §13. Show the removed items to the owner.
-8. If the work changed the behavior of the system, find the knowledge about that behavior:
-   - Run `grep -rln <changed path> docs/knowledge` to find the concepts that list the path in `sources`. Also read the topics in `docs/knowledge/index.md`.
-   - Correct each concept in the same change. Add a `verified` entry with your actor and the current time.
-   - If the next work needs a new rule and no concept has it, add a concept (`knowledge-intake` step 3).
-   - If no knowledge changes, write the reason in "Evidence".
-   - Also find the concepts that list a changed register in `sources` (`docs/decisions/*.md`, `harness/REGISTERS.md`). A decision in a register can make a concept wrong without a code change.
-9. If the work changed `harness/`, `scripts/`, a skill, a hook, `AGENTS.md`, or `.claude/settings.json`, use the `reviewer` subagent (`.claude/agents/reviewer.md`). Give it the acceptance criteria and the diff, not your conclusions (PRINCIPLES §8). Correct the problems that it finds, or write why you do not. Write its result in "Evidence". Also do this for work of size `large`.
-10. If the work gives an item to a later slice or phase, add it to "Promises" in `docs/product/plan.md` (PRINCIPLES §11).
+## Criteria
 
-If you find a problem that `scripts/verify` cannot find, propose a new check in the retrospective.
+- Show each acceptance criterion with a method that gives a clear result: a command, a test, or an operation in the user interface (a screenshot from the browser or the simulator).
+- Write the command and the important part of its output in "Evidence". Set `[x]` only for a criterion with evidence. A result from earlier in the work is evidence if nothing that it covers changed after it.
+- If you cannot verify a criterion, write that and the reason. The owner decides what to do.
+
+## Failures
+
+- `scripts/verify` must exit with 0 (INV-001). Correct the cause of each failure that it shows.
+- Do not remove or weaken a check to make it pass. If the check is wrong, tell the owner.
+- If the same failure stays after three different corrections, or its cause is outside this work, stop and report. Tell the owner the failure, what you tried, and the options. The item stays `in_progress`: do not say that the work is complete. More attempts of the same type rarely help.
+
+## Knowledge
+
+If the work changed the behavior of the system, the knowledge about it must be correct in the same change:
+
+- `grep -rln <changed path> docs/knowledge` finds the concepts that list the path in `sources`. A changed register (`docs/decisions/*.md`, `harness/REGISTERS.md`) can also be a source.
+- Correct each concept and add a `verified` entry with your actor and the current time.
+- If the next work would go wrong without a new rule, add a concept (`knowledge-intake` step 3).
+- If the work gives an item to a later slice or phase, add it to "Promises" in `docs/product/plan.md` (PRINCIPLES §11).
+- If the work revised a document with input from a different source, make the table of PRINCIPLES §13.
+
+## Independent review
+
+PRINCIPLES §8 says which changes get a review. For such a change, give the `reviewer` subagent (`.claude/agents/reviewer.md`) the acceptance criteria and the diff, one time, when the work is finished. Correct each finding, or write why you do not. Write the result in "Evidence".
+
+If you found a problem that `scripts/verify` cannot find, propose a check in the retrospective.

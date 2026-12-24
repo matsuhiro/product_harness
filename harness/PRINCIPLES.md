@@ -20,7 +20,7 @@ The principles come from the operation of an earlier harness of the owner. Each 
 
 - A rule that nobody may break gets a hook, a permission, a test, or a check. Strong words ("ALWAYS", "CRITICAL") do not replace a mechanism.
 - The enforcement levels are defined in `harness/INVARIANTS.md`. If the same violation occurs a second time, propose a level that is one step higher.
-- Removal is also an improvement. When the model or a primary tool changes, compare one representative task before and after the change. Then remove the scaffolding that is not necessary.
+- Removal is also an improvement. §14 says what to remove and how to measure it.
 
 ## §4 Design of a check
 
@@ -56,9 +56,11 @@ The principles come from the operation of an earlier harness of the owner. Each 
 
 ## §8 Independent verification
 
-- An agent that wrote a change is not a good judge of it. Give a reviewer in a different context the acceptance criteria and the diff, not your conclusions.
-- The reviewer must not be the tool or the context that wrote the artifact.
-- Run at most two review rounds for one artifact. Then the owner decides.
+- The first verification is a deterministic check (a test, `scripts/verify`). The author checks the finished work against the acceptance criteria one time.
+- The `reviewer` subagent examines the finished change when the size is `large`, or when a hidden defect does damage that is hard to undo: code that deletes, overwrites, or migrates data, authentication, money, personal data, or code that enforces a rule (hooks, permissions, `scripts/harness-check`, `scripts/harness-sync`). In the first build of this harness, this review found data loss that the tests of the author did not find.
+- Do not add a review to each step or to a change of text only that is not `large`. Such a review costs time and tokens, and it finds little that the final check does not find.
+- Give the reviewer the acceptance criteria and the diff, not your conclusions. The reviewer must not be the tool or the context that wrote the artifact.
+- Run a second round only if the correction of a High finding has no test. After two rounds, the owner decides.
 - If a review finding was accepted, the behavior keeps a destination: an acceptance criterion, a test, or a later slice with its ID.
 
 ## §9 Changes that a person can review
@@ -87,3 +89,15 @@ The principles come from the operation of an earlier harness of the owner. Each 
 ## §13 Revisions with outside input
 
 - When you revise a document with input from a different source (a review, a different proposal, a merge), make a table of the old items: kept, changed, or removed, with the reason. Show the removed items to the owner.
+
+## §14 Structure is a guess about a model
+
+Each instruction, step, and review in a harness assumes that the model does not do something well without it. A newer model can make the assumption wrong. Then the structure costs time and tokens, and it can make the result worse. (Source: "Unhobbling agent harnesses", https://claude.dev/blog/unhobbling-agent-harnesses/, 2026-12-08.)
+
+- Give the goal, the reason, and the completion criteria. Give a sequence of steps only when the order or the completeness matters (an approval before a deployment, a release checklist, a file format that a check reads).
+- For each rule that you keep, say when it applies and why. An agent that knows the reason decides correctly in a case that the rule does not name.
+- Do not ask for more care, more thought, or a second check in general words. If the work is not deep enough, increase the effort setting of the client before you add text.
+- Say when a subagent is useful, not that one is necessary: for independent parts that are large enough to repay a new context, for example a search through many files. Divide the work by the context that each part needs, not by job titles. For a few reads or edits, work directly.
+- Prefer general tools (the shell, git, files). Add a script only when it enforces a rule or when a measurement shows that it helps.
+- State a limit of time, tokens, or size only when it is real, and give its value. The client compacts a long context, so a long context is not a reason to stop.
+- When the model or a primary tool changes, look for structure to remove (`harness-gardening` step 8). Measure the cost and the result on the same tasks before and after. Enforced limits and approvals (hooks, permissions, INV-008) are not scaffolding: they stay.

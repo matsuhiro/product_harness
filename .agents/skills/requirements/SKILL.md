@@ -10,7 +10,7 @@ description: Use this skill for phase 2 (Specify) of an application on the produ
 3. Copy `harness/templates/requirements.md` to `docs/product/requirements.md` (for a feature, add to the existing file and use new IDs).
 4. Write the functional requirements:
    - One requirement `FR-<n>` for each capability that a user needs. Write who does what and why, and the item of the core value that it serves.
-   - Each requirement has 1 to 4 acceptance criteria `AC-<n>.<m>`. Each criterion gives an input or an action and a result that a test can check.
+   - Each requirement has acceptance criteria `AC-<n>.<m>`. If it needs many, it is probably more than one requirement. Each criterion gives an input or an action and a result that a test can check.
 5. Write only the non-functional requirements `NFR-<n>` that this application needs: performance, availability, security, privacy, accessibility, compatibility. Give a number and a method of measurement for each one, or mark it "not verified until release".
 6. Write "Out of scope": what this version does not do. Use the non-goals of the brief.
 7. For each decision that the AI discretion covers, decide and write a provisional decision `P-<n>` (`harness/REGISTERS.md`). Ask the owner only about the core value or about a decision that the team cannot reverse. Check the value-core cases first (PRINCIPLES §6).

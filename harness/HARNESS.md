@@ -16,6 +16,7 @@ A model and its harness work as one unit. When the model or a primary tool chang
 | Date | Main model | Template version | Notes |
 | --- | --- | --- | --- |
 | 2026-12-08 | Claude Opus 5.5 (`claude-opus-5-5`) | 1.0.0 | First version. |
+| 2026-12-24 | Claude Opus 5.6 (`claude-opus-5-6`) | 1.1.0 | Structure removed after the article "Unhobbling agent harnesses". The comparison is in [work/20261224-unhobble-harness.md](work/20261224-unhobble-harness.md). |
 
 ## Structure
 
@@ -36,7 +37,7 @@ A model and its harness work as one unit. When the model or a primary tool chang
 | Start and end of each work item | Work definition, verification, demonstration, retrospective | `work-start`, `verify`, `demo`, `retro` |
 | An upstream proposal arrives | Take it in as a `harness` work item, increase the version | `harness-sync` skill |
 | Every 14 days | Review of the harness | `harness-gardening` (`harness-check` warns after 14 days) |
-| Update of the model or a primary tool | Compare and remove scaffolding | `harness-gardening` step 8 |
+| Update of the model or a primary tool | Compare and remove scaffolding | `harness-gardening` step 8 (the SessionStart hook shows a model ID that is not in this file) |
 
 ## Open questions
 
