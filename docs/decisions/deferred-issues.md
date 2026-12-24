@@ -48,3 +48,12 @@ Issues that the owner decided to think about later, each with the event that bri
 - Revisit when: The owner corrects the result of direct work, a defect appears in a change that got no independent review, or the first application at version 1.1.0 completes its S0 slice.
 - Risk if ignored: Defects that the removed reviews could find stay hidden.
 - Decided by: human:matsuhiro, 2026-12-24
+
+### D-6: No check finds old content in the illustrated architecture guide
+- Status: deferred
+- Found: 2026-12-24, `harness/work/20261224-architecture-guide.md`
+- Content: `docs/architecture-guide.html` describes version 1.1.1. `scripts/harness-check` (`stale`) reads only the concepts in `docs/knowledge/`, so it gives no warning when the hooks or the scripts change.
+- Reason to wait: The guide is correct now. It names its version, and `docs/index.md` says that the rules and the code are correct first.
+- Revisit when: `harness/VERSION` changes to 1.2.0 or higher, or a change adds or removes a hook, a skill, or a lifecycle phase.
+- Risk if ignored: The owner reads an explanation that does not agree with the code.
+- Decided by: human:matsuhiro, 2026-12-24
