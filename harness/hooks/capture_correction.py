@@ -33,12 +33,14 @@ def patterns(root) -> list:
 def owner_text(prompt: str) -> str:
     """Only the text that the owner wrote.
 
-    A subagent hand-back or a background-task notice is not the owner's text.
-    The client adds <system-reminder> blocks to the prompt; remove them.
+    The client and its agents send text in blocks with a hyphen in the tag name, for example
+    <system-reminder>, <task-notification>, <agent-message>, or <create-pr-command>. Remove them.
+    An agent report can quote its own closing tag, so ignore all of a prompt that starts with one.
+    `[^<>]*` keeps the search fast on a long prompt.
     """
-    if prompt.lstrip().startswith("<agent-message") or "<task-notification>" in prompt:
+    if prompt.lstrip().startswith("<agent-message"):
         return ""
-    return re.sub(r"<system-reminder>.*?(?:</system-reminder>|\Z)", "", prompt, flags=re.S).strip()
+    return re.sub(r"<([a-z][a-z0-9]*(?:-[a-z0-9]+)+)(?=[\s/>])[^<>]*>.*?(?:</\1>|\Z)", "", prompt, flags=re.S).strip()
 
 
 def main() -> int:
