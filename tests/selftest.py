@@ -156,7 +156,11 @@ def test_hooks(app: Path):
     before = events.read_text(encoding="utf-8")
     hook(app, "capture_correction.py", {"prompt": "<task-notification>wrong</task-notification>"})
     hook(app, "capture_correction.py", {"prompt": "Please add a login page."})
+    hook(app, "capture_correction.py", {"prompt": "<create-pr-command>\nDo not pass --draft, no.\n</create-pr-command>"})
+    hook(app, "capture_correction.py", {"prompt": "<agent-message from=\"a\">It quotes </agent-message>, wrong.\n</agent-message>"})
     check("capture_correction ignores notices and normal prompts", events.read_text(encoding="utf-8") == before)
+    hook(app, "capture_correction.py", {"prompt": "<create-pr-command>\nCreate it.\n</create-pr-command>\nやり直して"})
+    check("capture_correction keeps the owner's text after a client block", "やり直して" in events.read_text(encoding="utf-8"))
 
     item = app / "harness" / "work" / "20990101-test.md"
     write(item, WORK.format(id="20990101-test", kind="chore", status="done", box="[x]", feedback="OK"))

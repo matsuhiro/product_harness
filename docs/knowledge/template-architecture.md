@@ -7,6 +7,7 @@ status: draft
 generated: { by: claude-code/2, at: 2026-12-08T09:00:00Z }
 verified:
   - { by: claude-code/2, at: 2026-12-08T23:00:00Z, note: updated after the review corrections H1 H2 M1 M8 L2-L5 L11 }
+  - { by: claude-code/2, at: 2026-12-24T01:25:21Z, note: compared with the sources at 1.1.0. Only two lines of text in harness/skeleton/harness/HARNESS.md changed. No statement here changes }
 stale_after: 2027-06-08T00:00:00Z
 sources:
   - id: manifest
