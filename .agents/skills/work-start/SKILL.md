@@ -1,37 +1,48 @@
 ---
 name: work-start
-description: Use this skill when you start any new work in this repository (a lifecycle phase, a slice, a feature, a fix, a chore, a harness change). It selects the kind of work and the next lifecycle phase, writes the work definition in harness/work/, loads the related knowledge, invariants, criteria, and cases, and continues from the last handoff.
+description: Use this skill when you start new work that needs a work item (a lifecycle phase, a slice, a feature, a fix with an open decision or a risk, a chore, a harness change). It selects the kind of work and the next lifecycle phase, writes the goal and the acceptance criteria in harness/work/, loads the related knowledge and criteria, and continues from the last handoff. A small, clear, reversible correction is direct work and does not need it (harness/WORK-CYCLE.md).
 ---
 
 # work-start
 
-Before you change anything, write what to make and how you will know that it is complete.
+Before you change anything, write what to make and how you will know that it is complete. The method is your decision.
 
-1. Find the work items in `harness/work/` with `status: in_progress` or `status: review`.
-   - For an `in_progress` item, read its "Handoff". Ask the owner: "Does the new work continue that item?"
-   - For a `review` item, ask the owner for the feedback one time. If the owner does not give it, keep the item in `review` and continue.
-2. Select the kind of work (`harness/LIFECYCLE.md`, "Kinds of work"). For `slice` work, make sure that the artifacts of the track are approved (INV-009). If the owner decided to skip one, write `lifecycle_override: <the owner's words>` in the frontmatter.
-   - If the request builds or changes the application, find the next phase of the track: the first lifecycle artifact in `docs/product/` that the track needs and that is not `approved`.
-   - If that phase is not done, start the work of that phase first (INV-009). Tell the owner which phase comes first and why.
-   - If the owner asks to skip a phase, obey. Write the owner's words in "Decisions".
-3. Copy `harness/templates/work.md` to `harness/work/<YYYYMMDD-short-name>.md`. Write the frontmatter: `kind`, `size` (`harness/WORK-CYCLE.md`).
-4. Write the work definition:
-   - Goal and non-goals.
-   - Acceptance criteria: 3 to 7 items. For each item, give a command, a test, or an operation that shows the result. "X works" alone is not a criterion.
-   - Verification: `scripts/verify` and the checks that are only for this work.
-   - Points where human approval is necessary (INV-008).
-5. Read the knowledge that you need:
-   - `harness/INVARIANTS.md`.
-   - The core value, the AI discretion, and the approval list in `docs/product/brief.md` (if it exists).
-   - From `docs/index.md`, only the knowledge that is related to this work.
-   - `docs/decisions/judgment-criteria.md`, `docs/decisions/value-core-cases.md`, and `docs/decisions/deferred-issues.md`. If a deferred issue is related, or this work meets its "Revisit when" condition, tell the owner at the start.
-   - Write what you read in "Knowledge that we read". Write each criterion that you apply, and how it fits, in "Criteria that we applied".
-6. Ask questions only about decisions that the AI discretion does not cover (PRINCIPLES §6). Ask one decision in one question (JC-8).
-   - If nobody can decide now, add the question to `harness/state/open-questions.md`.
-   - If you find an issue that you will not solve now, add it to `docs/decisions/deferred-issues.md` as `candidate` and tell the owner.
-7. During the work, update "Progress", "Decisions", and "Evidence". Before the context becomes long, write "Handoff".
-   - Write an important decision as a subsection of "Decisions" (the format is in the template). A decision is important if you selected one of two or more options, if the request did not say what to do, if it balances quality, cost, or speed, if it applies a criterion or a case, if it changes the plan, or if it can help in a different work item.
-   - Write other decisions as one row in the table.
-8. When the work is complete, use `verify`, then `demo`. After the owner's feedback, use `retro`.
+## Select the work
 
-Do not remove acceptance criteria or make them less strict without a record. If you change one, write the reason in "Decisions" and tell the owner.
+- If the change is direct work (`harness/WORK-CYCLE.md`), stop here and do it.
+- If the request continues an item in `harness/work/` with `status: in_progress`, use that file and its "Handoff". Ask the owner only if you cannot tell.
+- If an item has `status: review`, remind the owner one time that it waits for feedback. Do not wait for the answer.
+- Select the kind (`harness/LIFECYCLE.md`, "Kinds of work") and the size (`harness/WORK-CYCLE.md`).
+- If the request builds or changes the application, find the first lifecycle artifact that the track needs and that is not `approved`. That phase comes first (INV-009). Tell the owner which phase it is and why. If the owner decided to skip it, obey: write the owner's words in "Decisions" and in `lifecycle_override:` in the frontmatter.
+
+## Write the definition
+
+Copy `harness/templates/work.md` to `harness/work/<YYYYMMDD-short-name>.md`. Write:
+
+- The goal and the non-goals.
+- The acceptance criteria. For each one, name the command, the test, or the operation that shows the result. "X works" alone is not a criterion. Use as many as the goal needs: together they must be the full definition of "complete".
+- The points where human approval is necessary (INV-008).
+
+## Read what the work needs
+
+- `harness/INVARIANTS.md`, and the core value, the AI discretion, and the approval list in `docs/product/brief.md`.
+- The related topics in `docs/index.md`.
+- The registers: `grep -nE '^### |^- (Status|Revisit when):' docs/decisions/*.md` lists the criteria, the cases, and the deferred issues with their conditions. Read the entries that are related. If this work meets the "Revisit when" of a deferred issue, tell the owner.
+
+Write the criteria that you applied, and how each one fits, in the work file.
+
+## Questions
+
+Ask only about decisions that the AI discretion does not cover (PRINCIPLES §6, JC-8). Continue with the work that does not depend on the answer.
+
+- If nobody can decide now, add the question to `harness/state/open-questions.md`.
+- If you find an issue that you will not solve now, add it to `docs/decisions/deferred-issues.md` as `candidate` and tell the owner.
+
+## During the work
+
+- Write a decision as a subsection of "Decisions" when a different person could have decided differently and the difference matters: two or more real options, a request that did not say what to do, a change of the plan, or a criterion that decided. Write other decisions as one row in the table.
+- Update "Progress" at each milestone, so that a different session can continue if this one ends without a warning.
+- Write "Handoff" when you stop before the work is complete, because you wait for a person or the session ends. The next session reads it at the start.
+- If you remove an acceptance criterion or make it less strict, write the reason in "Decisions" and tell the owner.
+
+When the work is complete, use `verify`, then `demo`. After the owner's feedback, use `retro`.

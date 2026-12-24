@@ -7,3 +7,5 @@ One row for each decision on a learning candidate ([../REGISTERS.md](../REGISTER
 | 2026-12-08 | L-1 | accepted | `docs/decisions/judgment-criteria.md` JC-8 (replaces JC-7); references in AGENTS.md, PRINCIPLES.md, 7 skills | "採用する" |
 | 2026-12-08 | L-2 | accepted | `docs/decisions/judgment-criteria.md` JC-9 | "採用する" |
 | 2026-12-08 | L-3 | rejected | none | "採用しない" |
+| 2026-12-24 | L-5 | accepted | `harness/hooks/session_start.py`, `tests/selftest.py`, version 1.1.0 | "適用する" |
+| 2026-12-24 | L-4 | accepted | `docs/decisions/judgment-criteria.md` JC-10 | "採用する" |

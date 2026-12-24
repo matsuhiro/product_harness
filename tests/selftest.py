@@ -7,6 +7,7 @@ On success it shows nothing. On failure it shows each failed check and exits wit
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -170,6 +171,18 @@ def test_hooks(app: Path):
     write(item, WORK.format(id="20990101-test", kind="chore", status="review", box="[x]", feedback=""))
     res = hook(app, "session_start.py", {})
     check("session_start shows an item in review", "Waiting for the owner's feedback: 20990101-test" in res.stdout, res.stdout)
+    check("session_start is silent about the model when the client does not send it", "model ID" not in res.stdout, res.stdout)
+    res = hook(app, "session_start.py", {"model": "test-model-5[1m]"})
+    check("session_start shows a model that HARNESS.md does not have", "model ID test-model-5 is not" in res.stdout, res.stdout)
+    harness_md = app / "harness" / "HARNESS.md"
+    before = harness_md.read_text(encoding="utf-8")
+    harness_md.write_text(before + "\nTest Model 5.5 (test-model-5-5)\n", encoding="utf-8")
+    res = hook(app, "session_start.py", {"model": "test-model-5"})
+    check("session_start does not accept a longer model ID", "model ID test-model-5 is not" in res.stdout, res.stdout)
+    res = hook(app, "session_start.py", {"model": "test-model-5-5"})
+    check("session_start is silent about a known model", "model ID" not in res.stdout, res.stdout)
+    harness_md.write_text(before, encoding="utf-8")
+    res = hook(app, "session_start.py", {})
     check("session_start shows the lifecycle", "Lifecycle: track product, phase discovery" in res.stdout, res.stdout)
     item.unlink()
     (app / "harness" / "retros" / "20990101-test.md").unlink()
@@ -355,6 +368,30 @@ def test_sync_safety(tmp: Path, app: Path):
 
 
 
+def test_references():
+    """A reference to a skill step or a principle section must point to an item that exists."""
+    skills = {p.parent.name: p.read_text(encoding="utf-8") for p in (TEMPLATE / ".agents" / "skills").glob("*/SKILL.md")}
+    sections = set(re.findall(r"^## §(\d+)", (TEMPLATE / "harness" / "PRINCIPLES.md").read_text(encoding="utf-8"), re.M))
+    names = "|".join(sorted(skills))
+
+    def broken(text: str) -> list:
+        out = [f"{s} step {n}" for s, n in re.findall(rf"`({names})` step (\d+)", text)
+               if not re.search(rf"^{n}\. ", skills[s], re.M)]
+        out += [f"{s} step {n}" for n, s in re.findall(rf"step (\d+) of `({names})`", text)
+                if not re.search(rf"^{n}\. ", skills[s], re.M)]
+        return out + [f"§{n}" for n in re.findall(r"§(\d+)", text) if n not in sections]
+
+    check("references: a broken reference is found", len(broken("`retro` step 99, step 98 of `retro`, PRINCIPLES §97 (§96)")) == 4)
+    # CHANGELOG.md is history: its references can be old.
+    files = [TEMPLATE / "AGENTS.md", *(p for p in (TEMPLATE / "harness").glob("*.md") if p.name != "CHANGELOG.md"),
+             *(TEMPLATE / "docs" / "decisions").glob("*.md"), *(TEMPLATE / "docs" / "knowledge").glob("*.md"), *(TEMPLATE / "harness" / "templates").glob("*.md"),
+             *(TEMPLATE / "harness" / "skeleton").rglob("*.md"), *(TEMPLATE / ".agents" / "skills").glob("*/SKILL.md"),
+             *(TEMPLATE / ".claude" / "agents").glob("*.md")]
+    for path in files:
+        found = broken(path.read_text(encoding="utf-8"))
+        check(f"references of {path.relative_to(TEMPLATE)}", not found, ", ".join(found))
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory(prefix="harness-selftest-") as d:
         tmp = Path(d).resolve()
@@ -364,6 +401,7 @@ def main() -> int:
             test_harness_check(app)
             test_sync(tmp, app)
         test_existing_project(tmp)
+    test_references()
     if failures:
         print(f"selftest: {len(failures)} failures")
         for f in failures:

@@ -13,22 +13,24 @@ If the owner corrected you more than one time before the demonstration, do a sho
 
 ## Scale
 
-- `size: small`: one line for each KPT item. A root cause row only for a correction. Usually no criterion candidate: write "none" and the reason.
-- `size: normal` or `large`: all steps in full.
+- `size: small`: one line for each KPT item, and a root cause row only for a correction. If there was no correction and no surprise, write that in one line. That is a complete retrospective.
+- `size: normal` or `large`: all steps. Write only what the work showed. An empty row or "none" is a correct result.
 
 ## Procedure
 
-1. Collect the materials: the work file, the diff, the verification results, the entries in `harness/events.jsonl` for the period of the work, and the corrections and added instructions of the owner in the conversation.
+1. Collect the materials: the work file (also "Problems of the environment or the harness"), the diff, the verification results, the entries in `harness/events.jsonl` for the period of the work, and the corrections and added instructions of the owner in the conversation.
 2. Copy `harness/templates/retro.md` to `harness/retros/<work-id>.md`. Complete "What occurred" and "KPT". Separate facts, inferences, hypotheses, and items that you did not verify.
 3. Find the root causes. Write one row for each problem, each correction, and each added instruction.
    - Ask "why" until you find a cause that a mechanism can correct.
-   - Select a cause type (the list is in the template). Each type points to a different mechanism: A ask earlier, B load the item automatically or check it, C a new criterion, D an update of a criterion, E a new check.
+   - Select a cause type (the list is in the template). Each type points to a different mechanism: A ask earlier, B load the item automatically or check it, C a new criterion, D an update of a criterion, E a new check, G remove or correct the rule.
+   - Also look for the harness as the cause: a rule, a step, a record, or a review that cost work and changed nothing in the result. That is type G, also when the owner did not complain.
 4. Make judgment criterion candidates from the important decisions and the root causes.
    - Make each candidate general, useful in a different work item. Set `Scope: generic` if it is useful in any application.
    - A candidate about the core value is a value-core case candidate, not a criterion.
    - Add each candidate to `harness/learnings/inbox.md` with `Type: criterion` (the format is in `harness/REGISTERS.md`).
    - If there is no candidate, write "none" and the reason.
 5. Make learning candidates for other changes to the harness (knowledge, rules, skills, checks).
+   - Before you propose more text, look for a better correction: remove or correct a rule that exists, give a missing fact, add a check, or increase the effort setting (PRINCIPLES §14). One event is usually not a reason for a permanent rule.
    - Write one-time events only in "One-time items".
    - An open issue that the work did not solve goes to `docs/decisions/deferred-issues.md` as `candidate`.
    - For a lesson that is useful again, add a candidate to the inbox with a location and an enforcement level (`harness/INVARIANTS.md`). If the same violation occurred before, propose a level one step higher.

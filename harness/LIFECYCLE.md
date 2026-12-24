@@ -30,9 +30,9 @@ If the brief has no track, use `product`. To change the track, the owner approve
 | --- | --- | --- |
 | `discovery`, `requirements`, `design`, `slice`, `release` | The phases above | The phase skill gives the steps. |
 | `feature` | A new or changed behavior after the first release | Add or change the requirements (new IDs) and the slices in `plan.md` first. Then build as `slice` work. |
-| `fix` | A defect | First write a test that fails because of the defect. Then correct the code. |
+| `fix` | A defect | First write a test that fails because of the defect: it shows that you found the real cause. Then correct the code. A small, clear defect can be direct work (`harness/WORK-CYCLE.md`). |
 | `chore` | A refactor, an update of a dependency, documents | The behavior does not change. The tests do not change, or they only change their form. |
-| `harness` | A change to the harness itself | `verify` step 9 (reviewer subagent). Write the change in `harness/CHANGELOG.md`. |
+| `harness` | A change to the harness itself | Write the change in `harness/CHANGELOG.md`. PRINCIPLES §8 says when it gets an independent review. |
 | `gardening` | The periodic review of the harness | The `harness-gardening` skill. `harness-check` (`gardening`) counts only these items. |
 
 ## Lifecycle artifacts
@@ -56,8 +56,8 @@ approved_at:               # YYYY-MM-DD
 
 ## Rules for the Build phase
 
-- One slice is one work item and one pull request (PRINCIPLES §9). `scripts/diff-summary` warns when code and tests are over the limit.
+- One slice is one work item and one pull request (PRINCIPLES §9). `scripts/diff-summary` warns when code and tests are over the limit. Then divide the slice into more than one pull request (`build-slice` step 5).
 - S0, the walking skeleton, makes the smallest end-to-end path: build, one test, lint, start, and CI. It writes the real commands into `harness/app-checks.txt`, so `scripts/verify` runs them.
 - Each acceptance criterion of a slice has an automated test, or the work file says why not and gives the manual operation.
-- If the slice changes a behavior, it corrects the related knowledge in the same pull request (`verify` step 8).
+- If the slice changes a behavior, it corrects the related knowledge in the same pull request (`verify` skill, "Knowledge").
 - If the slice gives an item to a later slice, add it to "Promises" in `plan.md` (PRINCIPLES §11).

@@ -39,3 +39,12 @@ Issues that the owner decided to think about later, each with the event that bri
 - Revisit when: An application must be developed on Windows.
 - Risk if ignored: The harness does not start on Windows.
 - Decided by: (the owner decides)
+
+### D-5: The effect of harness version 1.1.0 on quality is not measured
+- Status: deferred
+- Found: 2026-12-24, `harness/work/20261224-unhobble-harness.md`
+- Content: The comparison of versions 1.0.0 and 1.1.0 had few runs and easy tasks that all passed. It shows the cost, not the quality. The feature task cost approximately 5% more tokens. Nobody measured if fewer independent reviews let more defects through.
+- Reason to wait: Real work gives better evidence than more small test tasks.
+- Revisit when: The owner corrects the result of direct work, a defect appears in a change that got no independent review, or the first application at version 1.1.0 completes its S0 slice.
+- Risk if ignored: Defects that the removed reviews could find stay hidden.
+- Decided by: human:matsuhiro, 2026-12-24

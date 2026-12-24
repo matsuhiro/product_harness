@@ -27,9 +27,11 @@ def section(text: str, heading: str, max_lines: int = 6) -> list:
 
 def main() -> int:
     try:
-        json.load(sys.stdin)
+        data = json.load(sys.stdin)
     except Exception:
-        pass
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
     root = project_dir()
     harness = root / "harness"
     if not harness.is_dir():
@@ -49,6 +51,12 @@ def main() -> int:
         lc = lifecycle(root)
         states = ", ".join(f"{k} {v}" for k, v in lc["states"].items())
         out.append(f"[harness] Lifecycle: track {lc['track']}, phase {lc['phase']} ({states}).")
+
+    # The client can omit the model. A suffix such as [1m] is not part of the model ID.
+    model = str(data.get("model") or "").split("[")[0]
+    if model and not re.search(rf"(?<![\w-]){re.escape(model)}(?![\w-])", read(harness / "HARNESS.md")):
+        out.append(f"[harness] The model ID {model} is not in harness/HARNESS.md. Tell the owner. "
+                   "Add it to \"Model and versions\", and do step 8 of the harness-gardening skill at the next gardening.")
 
     counts = []
     oq = read(harness / "state" / "open-questions.md")
@@ -72,7 +80,6 @@ def main() -> int:
     if counts:
         out.append("[harness] " + " / ".join(counts))
     if out:
-        out.append('[harness] Follow "How to work" in AGENTS.md.')
         print("\n".join(out))
     return 0
 

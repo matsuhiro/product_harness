@@ -13,6 +13,7 @@
 | Verification failure or rework | | |
 | Information that was not available | | |
 | Knowledge that did not help or was wrong | | |
+| Rule, step, or record of the harness that cost work for nothing | | |
 | Method that gave good results | | |
 
 ## KPT
@@ -32,7 +33,7 @@
 | Problem or correction | Why the first decision was not correct | Cause type | Mechanism that prevents it |
 | --- | --- | --- | --- |
 
-<!-- Cause types: A ambiguous request that I did not ask about / B a criterion or knowledge existed, but I did not read or apply it / C no criterion existed / D a criterion was wrong or out of date / E the verification did not find it / F other -->
+<!-- Cause types: A ambiguous request that I did not ask about / B a criterion or knowledge existed, but I did not read or apply it / C no criterion existed / D a criterion was wrong or out of date / E the verification did not find it / F other / G a rule, a step, or a check of the harness caused it -->
 
 ## Judgment criteria candidates
 

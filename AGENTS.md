@@ -18,22 +18,33 @@ product_harness is a template of a harness for AI agents that build applications
 
 Write code, commands, and identifiers as they are. Write messages to the owner in the language above.
 
-1. `work-start`: select the kind of work and the lifecycle phase. Write the work definition in `harness/work/`.
-2. Read only the related knowledge: start at [docs/index.md](docs/index.md). Always read [harness/INVARIANTS.md](harness/INVARIANTS.md).
-3. Make small changes. Write the important decisions in the work file. Run `scripts/verify` and correct each failure.
-4. `verify`.
-5. `demo`. Then wait for the owner's feedback (INV-006).
-6. `retro`. The owner accepts or rejects each candidate (INV-007).
-7. Use the agreed criteria in the next cycles.
+A small, clear, reversible correction of something that exists is direct work: do it, make sure that it works, and report it. It needs no work item. The conditions are in [harness/WORK-CYCLE.md](harness/WORK-CYCLE.md) ("Direct work").
+
+Each other change is a work item:
+
+1. `work-start`: write the goal and the acceptance criteria in `harness/work/`. Read [harness/INVARIANTS.md](harness/INVARIANTS.md) and the related knowledge ([docs/index.md](docs/index.md)).
+2. Do the work. Select the method yourself. Write the important decisions in the work file.
+3. `verify`: one check of the finished work against the criteria.
+4. `demo`. Then wait for the owner's feedback (INV-006).
+5. `retro`. The owner accepts or rejects each candidate (INV-007).
 
 States and size: [harness/WORK-CYCLE.md](harness/WORK-CYCLE.md). Phases, tracks, and kinds: [harness/LIFECYCLE.md](harness/LIFECYCLE.md). Principles: [harness/PRINCIPLES.md](harness/PRINCIPLES.md). Registers: [harness/REGISTERS.md](harness/REGISTERS.md).
 
 ## Standard commands
 
-- Verify: `scripts/verify`. It shows only failures. Do not stop while it shows a failure (INV-001). `VERIFY_APP=all scripts/verify` runs all application checks.
+- Verify: `scripts/verify`. It shows only failures. The Stop hook runs it when there are uncommitted changes (INV-001). `VERIFY_APP=all scripts/verify` runs all application checks.
 - Check the harness: `scripts/harness-check` (`--summary` for one line).
 - Size of a change: `scripts/diff-summary [<base>]`.
 - Template updates: `scripts/harness-sync --check` (in an application).
+
+## When to stop
+
+Continue until each acceptance criterion has evidence. Stop before that only for one of these:
+
+- A decision that the AI discretion does not cover (PRINCIPLES §6), or an operation that needs approval (INV-008). First do all the work that does not depend on the answer.
+- A failure that you cannot correct, or a criterion that you cannot verify (`verify` skill).
+
+If the environment or the harness is broken (a missing file, a credential that does not work, a tool that fails and shows nothing, a rule that is wrong), tell the owner and write it in the work file. Do not hide it behind a workaround: the report is how the harness gets corrected.
 
 ## Decisions
 
@@ -49,7 +60,7 @@ The list is INV-008: settings and hooks, `git push`, deployment, publication, me
 
 | Skill | When |
 | --- | --- |
-| `work-start`, `verify`, `demo`, `retro` | Each work item |
+| `work-start`, `verify`, `demo`, `retro` | Each work item (not direct work) |
 | `product-discovery`, `requirements`, `architecture-design`, `build-slice`, `release-check` | The lifecycle phases |
 | `pr-guide` | Before a pull request |
 | `distill`, `knowledge-intake` | Knowledge |

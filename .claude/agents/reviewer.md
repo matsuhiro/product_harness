@@ -18,5 +18,6 @@ The input is the acceptance criteria from the work file (`harness/work/<work-id>
 
 5. Then list the other findings: severity (High, Medium, Low), location (`file:line`), problem, correction.
 6. If you cannot verify a criterion, write "cannot verify". If you only guess, do not write "pass".
+7. Report only findings that change the result for a user or for later work. No finding is a correct result.
 
 Do not change files.

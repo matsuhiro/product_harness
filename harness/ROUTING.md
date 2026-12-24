@@ -9,7 +9,7 @@ This file gives the standard verification layers and the procedure for an option
 | Automatic checks | `scripts/verify` (the harness rules and `harness/app-checks.txt`), CI (`.github/workflows/harness-verify.yml`) | Harness condition, format, lint, types, build, tests |
 | Behavior in the real environment | The end-to-end tests that the design selects (for example a real browser), listed in `harness/app-checks.txt` | Behavior that unit tests do not show: headers, cookies, forms, concurrency |
 | Pull request guide | `pr-guide` skill, `scripts/diff-summary` | Size, AI decisions to judge, risky line ranges, items not verified |
-| Independent review | `.claude/agents/reviewer.md` (Claude subagent), `verify` step 9 | Acceptance criteria and invariants, from the files and the diff, in a clean context |
+| Independent review | `.claude/agents/reviewer.md` (Claude subagent), for the changes that PRINCIPLES §8 names | Acceptance criteria and invariants, from the files and the diff, in a clean context |
 | Owner | `demo` skill | Value, completeness, and the decisions that only the owner makes |
 
 ## Optional cross-CLI review
