@@ -9,7 +9,7 @@ product_harness is a template of a harness for AI agents that build applications
 ## Project commands
 
 - Make an application: `scripts/new-app <folder> --name <name> --owner <id>`.
-- Self-test of the template: `python3 tests/selftest.py` (`scripts/verify` runs it, `harness/app-checks.txt`).
+- Tests of the template: `python3 tests/selftest.py` and `python3 tests/test_hooks.py` (`scripts/verify` runs them, `harness/app-checks.txt`).
 - A change to a core file (`harness/manifest.txt`) increases `harness/VERSION` and adds a row to `harness/CHANGELOG.md` (`harness-sync` skill, "Take in upstream proposals").
 - Text in `harness/skeleton/` becomes the first version of an application file. Keep it short and generic.
 
@@ -29,6 +29,16 @@ Each other change is a work item:
 5. `retro`. The owner accepts or rejects each candidate (INV-007).
 
 States and size: [harness/WORK-CYCLE.md](harness/WORK-CYCLE.md). Phases, tracks, and kinds: [harness/LIFECYCLE.md](harness/LIFECYCLE.md). Principles: [harness/PRINCIPLES.md](harness/PRINCIPLES.md). Registers: [harness/REGISTERS.md](harness/REGISTERS.md).
+
+## Commits
+
+Commit during the work, at each natural boundary. Do not collect the full work item in one commit at the end. A commit on a work branch needs no approval. `git push` needs approval (INV-008).
+
+- One commit has one purpose. If the subject line needs "and" for two purposes, make two commits.
+- Boundaries: one acceptance criterion that works, one corrected defect, a move or rename before a change of behavior, a merge of other work, a version change, the records of a decision.
+- Each commit works alone. It includes the tests and the documents of its change, the related tests pass, and `scripts/verify` exits with 0. The one exception is a commit that has only new acceptance tests (JC-11).
+- Before you start a different feature or bring in other work, commit the work that is complete.
+- Do not divide a change when one of the parts does not work alone. Do not rewrite pushed commits to divide them (INV-005).
 
 ## Standard commands
 
