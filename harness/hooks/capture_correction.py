@@ -46,7 +46,7 @@ def owner_text(prompt: str) -> str:
 def main() -> int:
     try:
         data = json.load(sys.stdin)
-        root = project_dir()
+        root = project_dir(data)
         prompt = owner_text(str(data.get("prompt", "")))
         if not prompt or not (root / "harness").is_dir():
             return 0

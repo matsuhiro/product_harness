@@ -41,6 +41,6 @@ scripts/harness-sync --check
 | `scripts/` | `verify`、`harness-check`、`diff-summary`、`new-app`、`harness-sync` |
 | `harness/skeleton/` | 新しいアプリに一度だけ書くファイルの雛形 |
 | `harness/manifest.txt` | 雛形が持つファイルの一覧（同期の対象） |
-| `tests/selftest.py` | 雛形の自己テスト（`scripts/verify` が毎回実行） |
+| `tests/selftest.py`、`tests/test_hooks.py` | 雛形の自己テストと、フックの試験（`scripts/verify` が毎回実行） |
 
 ハーネスのファイルは英語（STE の書き方）、オーナーへの報告は日本語です。
