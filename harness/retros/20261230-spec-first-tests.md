@@ -38,7 +38,7 @@
 
 ## Learning candidates
 
-- L-6 (Type: skill, in the inbox): do not name a private source application in the records of the template.
+- L-6 (Type: skill): do not name a private source application in the records of the template. Accepted on 2026-12-30, version 1.2.1.
 
 ## One-time items
 
