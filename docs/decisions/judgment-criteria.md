@@ -125,3 +125,15 @@ JC-1 to JC-7 came from an earlier project of the owner, where the owner adopted 
 - Decided by: human:matsuhiro, 2026-12-24
 - Source: `harness/retros/20261224-unhobble-harness.md` (L-4)
 - History: none.
+
+### JC-11: Write the acceptance tests from the specification, and commit them alone before the implementation
+- Status: adopted
+- Scope: generic
+- Content: For a feature or a fix, write the tests from the specification and the acceptance criteria first. Commit them alone, before the implementation. On a work branch, this commit can fail, also when a rule of the application says that each commit passes the checks. The implementation commit that follows makes the tests pass.
+- Apply when: A feature or a fix that changes the behavior.
+- Do not apply when: A change of documents only. A change that keeps the behavior. A condition that an automatic test cannot check (write the manual operation and the reason).
+- Background: A test that the author writes while looking at the implementation can repeat its behavior, defects included. A study found that a model that gets the implementation together with the task description finds 13.2% fewer faults on average (arXiv:2607.05139, Finding 1). The criterion is preventive: the source application has no recorded failure of this type.
+- Expected effect: The history shows that the tests came before the implementation. The tests find defects that the implementation has.
+- Decided by: human:matsuhiro, 2026-12-30
+- Source: an upstream proposal of a private application (2026-12-30)
+- History: none.

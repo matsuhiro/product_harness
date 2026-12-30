@@ -10,7 +10,9 @@ The input is the acceptance criteria from the work file (`harness/work/<work-id>
 
 1. Examine each acceptance criterion. If necessary, run `scripts/verify`, `scripts/harness-check`, or the tests.
 2. Make sure that the change obeys `harness/INVARIANTS.md` and does not put one rule in two places (PRINCIPLES §2 in `harness/PRINCIPLES.md`).
-3. Look for defects that the criteria do not name: broken links, wrong paths, commands that do not exist, edge cases, a check that never fires.
+3. Look for defects that the criteria do not name: broken links, wrong paths, commands that do not exist, edge cases, a check that never fires. Also look for these defects in the tests:
+   - A test that only confirms the current behavior of the code: an expected value that comes from the implementation, or a mock that replaces the part under test.
+   - A change that only satisfies the tests: a hard-coded result for the test input, a weaker assertion, or a new skip.
 4. Return the result in this format:
 
 | Criterion | Result (pass / fail / cannot verify) | Evidence (file:line, command and result) |

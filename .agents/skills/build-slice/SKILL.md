@@ -12,7 +12,7 @@ description: Use this skill for phase 4 (Build) - to build the next slice of doc
    - Write the real commands in `harness/app-checks.txt`. Run `scripts/verify` and make sure that it runs them.
    - Make CI run `scripts/verify` with `VERIFY_APP=all` (`.github/workflows/harness-verify.yml` gives the base. The application owns this file: harness-sync does not change it). Add the setup steps that the stack needs.
    - Write `docs/knowledge/coding-conventions.md` from the configuration that you made.
-4. Each acceptance criterion gets an automated test that fails without the behavior. A test that never failed can pass for the wrong reason. If a criterion cannot have an automated test, write the manual operation in the work file and the reason.
+4. Each acceptance criterion gets an automated test that fails without the behavior. A test that never failed can pass for the wrong reason. Write the acceptance tests from the specification and commit them before the implementation (JC-11). For a large slice or important logic, write them in a context that does not have the implementation. If a criterion cannot have an automated test, write the manual operation in the work file and the reason.
 5. Keep the change reviewable (PRINCIPLES §9). `scripts/diff-summary` shows the size. If code and tests go over the limit, divide the slice into more than one pull request and tell the owner how.
 6. Follow `docs/knowledge/architecture.md` and `docs/knowledge/coding-conventions.md`. If the code must break a rule, write an ADR or propose a correction of the rule. Do not break it silently.
 7. Use `verify`. It also corrects the knowledge and records the promises.
