@@ -24,7 +24,7 @@ A model and its harness work as one unit. When the model or a primary tool chang
 | --- | --- | --- |
 | Guides | `AGENTS.md`, `CLAUDE.md`, `docs/index.md`, `harness/INVARIANTS.md`, `harness/PRINCIPLES.md`, skills in `.agents/skills/` | Entry map, invariants, principles |
 | Process | `harness/LIFECYCLE.md`, `harness/WORK-CYCLE.md`, `harness/templates/`, `docs/product/` | Phases, tracks, gates, states of a work item |
-| Sensors | `scripts/verify`, `harness/app-checks.txt` (`tests/selftest.py`), `scripts/harness-check`, Stop and PostToolUse hooks, `reviewer` subagent, CI | Verification. They show only failures. |
+| Sensors | `scripts/verify`, `harness/app-checks.txt` (`tests/selftest.py`, `tests/test_hooks.py`), `scripts/harness-check`, Stop and PostToolUse hooks, `reviewer` subagent, CI | Verification. They show only failures. |
 | Context and state | `harness/work/`, `harness/retros/`, `harness/state/`, `docs/knowledge/`, `docs/decisions/` | State, decisions, evidence, handoff, current knowledge |
 | Boundaries | permissions in `.claude/settings.json`, `harness/hooks/guard_bash.py`, `harness/guard-patterns.txt` | Refuse dangerous operations, ask for approval |
 | Loop | `retro`, `harness-gardening`, `distill`, `knowledge-intake`, `harness-sync`, `harness/learnings/`, `harness/state/cycle-metrics.md` | Learn, measure, remove expired items, take in upstream proposals |
