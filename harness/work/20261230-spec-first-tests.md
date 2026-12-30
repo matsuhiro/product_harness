@@ -2,7 +2,7 @@
 id: 20261230-spec-first-tests
 title: Take in two upstream proposals about tests that come from the specification
 kind: harness
-status: review
+status: done
 size: normal
 ---
 
@@ -27,6 +27,7 @@ size: normal
 ## Progress
 
 - 2026-12-30: the changes are written and verified. The owner approved the commit, the push, and the pull request ("コミットしてpushし、PRを作成して").
+- 2026-12-30: pull request #4 is merged after CI passed (`c2578af`). CI on `main` also passed.
 
 ## Decisions
 
@@ -60,3 +61,5 @@ size: normal
 | AC-4 checks and version | Met: exit 0, version 1.2.0 |
 
 ## Feedback
+
+- 2026-12-30, human:matsuhiro: "合格したらマージ", then "振り返りと提案2通の状態更新を進めて" as the answer to the question if the result is accepted.
