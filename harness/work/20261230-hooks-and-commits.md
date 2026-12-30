@@ -2,7 +2,7 @@
 id: 20261230-hooks-and-commits
 title: Take in upstream proposals for the hooks, the deletion guard, and the commits
 kind: harness
-status: review
+status: done
 size: normal
 ---
 
@@ -65,3 +65,7 @@ size: normal
 2026-12-30, in the conversation: the four corrections, the evidence for each criterion, the limits, and the items that are not verified.
 
 ## Feedback
+
+- 2026-12-30, human:matsuhiro: "マージする", then "振り返りを進める 訂正なしとして振り返りを書き、候補をお見せします。" as the answer to the question for feedback. No correction.
+- CI on Linux was successful, on the pull request and on `main` (`a3d18e5`).
+- Retrospective: [20261230-hooks-and-commits](../retros/20261230-hooks-and-commits.md)

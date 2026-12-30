@@ -9,3 +9,4 @@ One row for each work item, written in `retro` step 9. The rules are in [../REGI
 | 2026-12-24 | 20261224-first-gardening | gardening | normal | 0 | 0 | 1 | 3 | 0 | First gardening. G-1 applied (version 1.1.1). D-2 to D-4 deferred. No learning candidate. |
 | 2026-12-24 | 20261224-architecture-guide | chore | small | 0 | 0 | 1 | 2 | 0 | Illustrated guide in `docs/`. No learning candidate. D-6 deferred. |
 | 2026-12-30 | 20261230-spec-first-tests | harness | normal | 0 | 0 | 1 | 2 | 1 | Criterion agreed: JC-11 (from an upstream proposal). L-6 (skill) accepted. D-6 revisited: the guide is updated, and the issue is `deferred` again. |
+| 2026-12-30 | 20261230-hooks-and-commits | harness | normal | 0 | 0 | 1 | 2 | pending | Four corrections from an application, version 1.3.0. The review found two gaps in them. L-7 (criterion) is not decided. |
