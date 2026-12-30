@@ -182,7 +182,10 @@ class Hooks(unittest.TestCase):
                    "(bash -c 'rm -rf /')",
                    # A line break in a quoted argument does not end the command.
                    'rm -rf "a\nb" /', "rm -rf 'x\ny' ~", 'rm -rf "$(\n pwd\n)/build" ~', 'rm -rf "a;b" /',
-                   'rm -rf --x="a\nb" /', """bash -c 'rm -rf "a\nb" /'""")
+                   'rm -rf --x="a\nb" /', """bash -c 'rm -rf "a\nb" /'""",
+                   # Quotes in a "$(...)" do not end the argument.
+                   'rm -rf "$(cd "$D" && pwd)/build" ~', 'rm -rf "$(cd "$(dirname "$0")" && pwd)/build" ~',
+                   'rm -rf "$(dirname "$X" | head -1)" ~', 'rm -rf "$(\n dirname "$X"\n)" ~')
         permitted = ('rm -rf -- "$WORK"\ncp a "$HOME"', 'rm -rf "build"\ncp "a" ~', "rm -rf 'a\nb'\nls /", "rm -rf build\nls /", "rm -f a", "rm -rf build", "git status",
                      "bash -c 'rm -rf build'", 'rm -rf "$HOME/dev/build"', "rm -rf '/tmp/a b'", 'rm -rf "$HOME"/dev/build',
                      "rm -rf ~/dev/build", 'rm -rf "$WORK"/*', """bash -c 'rm -rf "$WORK"' && ls '/'""",
@@ -192,7 +195,8 @@ class Hooks(unittest.TestCase):
                      # The quote that ends a string around the command does not start an argument.
                      "trap 'rm -rf \"$T\"' EXIT\nawk '{print $1 / 2}' f", "trap 'rm -r $T' EXIT\npython3 -c 'print(6 / 2)'",
                      "trap \"rm -rf '$T'\" EXIT\necho 'a / b'", "git commit -m 'Explain rm -r build'\necho 'yes / no'",
-                     'echo "rm -r build"\necho "a / b"', "echo rm -r isn't here\necho 'a / b'")
+                     'echo "rm -r build"\necho "a / b"', "echo rm -r isn't here\necho 'a / b'",
+                     'x="$(rm -rf "$T")"\necho "a / b"', 'rm -rf "$(cd "$D" && pwd)/build"\necho "a / b"')
         for command in refused:
             with self.subTest(command=command):
                 self.assertTrue(self.refused(command, ROOT, ROOT))
