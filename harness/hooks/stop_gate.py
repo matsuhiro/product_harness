@@ -13,14 +13,14 @@ import subprocess
 import sys
 
 sys.dont_write_bytecode = True
-from _lib import project_dir, work_items  # noqa: E402
+from _lib import clean_env, project_dir, work_items  # noqa: E402
 
 IGNORED = ("harness/events.jsonl",)
 
 
 def has_uncommitted_changes(root) -> bool:
     try:
-        res = subprocess.run(["git", "status", "--porcelain"], cwd=root,
+        res = subprocess.run(["git", "status", "--porcelain"], cwd=root, env=clean_env(),
                              capture_output=True, text=True, timeout=20)
     except Exception:
         return True
@@ -36,7 +36,7 @@ def main() -> int:
         data = {}
     if data.get("stop_hook_active"):
         return 0
-    root = project_dir()
+    root = project_dir(data)
     problems = []
     retros = root / "harness" / "retros"
     for path, meta, _ in work_items(root):
@@ -46,7 +46,9 @@ def main() -> int:
     verify = root / "scripts" / "verify"
     if os.environ.get("HARNESS_STOP_VERIFY", "1") != "0" and verify.exists() and has_uncommitted_changes(root):
         try:
-            res = subprocess.run([str(verify)], cwd=root, capture_output=True, text=True, timeout=600)
+            # scripts/harness-check reads CLAUDE_PROJECT_DIR before its own location.
+            env = clean_env(CLAUDE_PROJECT_DIR=str(root))
+            res = subprocess.run([str(verify)], cwd=root, env=env, capture_output=True, text=True, timeout=600)
             if res.returncode != 0:
                 tail = "\n".join((res.stdout + res.stderr).strip().splitlines()[-40:])
                 problems.append("scripts/verify shows a failure. Correct it before you stop (INV-001).\n" + tail)

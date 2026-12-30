@@ -1,11 +1,49 @@
 """Shared helpers for the harness hooks. Python 3.9 or later, standard library only."""
 import os
 import re
+import subprocess
 from pathlib import Path
 
 
-def project_dir() -> Path:
-    return Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
+def clean_env(**more) -> dict:
+    """The environment without GIT_DIR and similar variables: they make git answer for a different repository."""
+    return {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, **more}
+
+
+def git_dirs(folder):
+    """The top folder of the checkout, its git folder, and the git folder that all worktrees share, or None."""
+    try:
+        # The guard has 10 seconds in total. If git is slow, use the project folder in time.
+        res = subprocess.run(["git", "rev-parse", "--show-toplevel", "--git-dir", "--git-common-dir"],
+                             cwd=folder, env=clean_env(), capture_output=True, text=True, timeout=2)
+    except Exception:
+        return None
+    lines = res.stdout.splitlines()
+    if res.returncode != 0 or len(lines) != 3:
+        return None
+    # The git folders can be relative to `folder`.
+    return Path(lines[0]), Path(folder, lines[1]).resolve(), Path(folder, lines[2]).resolve()
+
+
+def has_rules(patterns: Path) -> bool:
+    """True if the file has a guard pattern."""
+    return any(" => " in line and not line.lstrip().startswith("#") for line in read(patterns).splitlines())
+
+
+def project_dir(data=None) -> Path:
+    """The checkout in which the agent works. `data` is the input of the hook.
+
+    CLAUDE_PROJECT_DIR can be the main checkout while the agent works in a worktree. If `cwd` is in a
+    linked worktree of the same repository, use that worktree. Its guard patterns then replace the patterns
+    of the project folder. In all other cases, and if the worktree has no guard pattern, use the project folder.
+    """
+    project = Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
+    cwd = data.get("cwd") if isinstance(data, dict) else None
+    here = git_dirs(cwd) if cwd else None
+    if not here or here[1] == here[2] or not has_rules(here[0] / "harness" / "guard-patterns.txt"):
+        return project  # not a git checkout, the main checkout, or a worktree without the harness
+    start = git_dirs(project)
+    return here[0] if start and start[2] == here[2] else project
 
 
 def frontmatter(text: str) -> dict:

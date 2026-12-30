@@ -32,7 +32,7 @@ def main() -> int:
     if data.get("tool_name") != "Bash":
         return 0
     command = str((data.get("tool_input") or {}).get("command", ""))
-    for regex, reason in load_rules(project_dir()):
+    for regex, reason in load_rules(project_dir(data)):
         try:
             if re.search(regex, command):
                 print(f"[harness] Refused: {reason}\n  Pattern: {regex}", file=sys.stderr)

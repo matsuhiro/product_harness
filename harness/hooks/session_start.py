@@ -11,7 +11,7 @@ import subprocess
 import sys
 
 sys.dont_write_bytecode = True  # no __pycache__ in the repository
-from _lib import lifecycle, project_dir, read, work_items  # noqa: E402
+from _lib import clean_env, lifecycle, project_dir, read, work_items  # noqa: E402
 
 
 def section(text: str, heading: str, max_lines: int = 6) -> list:
@@ -32,7 +32,7 @@ def main() -> int:
         data = {}
     if not isinstance(data, dict):
         data = {}
-    root = project_dir()
+    root = project_dir(data)
     harness = root / "harness"
     if not harness.is_dir():
         return 0
@@ -70,7 +70,8 @@ def main() -> int:
     check = root / "scripts" / "harness-check"
     if check.exists():
         try:
-            res = subprocess.run([sys.executable, str(check), "--summary"], cwd=root,
+            env = clean_env(CLAUDE_PROJECT_DIR=str(root))  # harness-check reads it first
+            res = subprocess.run([sys.executable, str(check), "--summary"], cwd=root, env=env,
                                  capture_output=True, text=True, timeout=30)
             summary = res.stdout.strip()
             if summary and not summary.endswith("OK"):

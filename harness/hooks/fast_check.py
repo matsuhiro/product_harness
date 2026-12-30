@@ -106,7 +106,7 @@ def main() -> int:
     file_path = (data.get("tool_input") or {}).get("file_path")
     if not file_path:
         return 0
-    root = project_dir().resolve()
+    root = project_dir({"cwd": str(Path(file_path).parent)}).resolve()  # the checkout of the file
     path = Path(file_path)
     if not path.is_absolute():
         path = root / path
