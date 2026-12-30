@@ -43,6 +43,7 @@ Continue until each acceptance criterion has evidence. Stop before that only for
 
 - A decision that the AI discretion does not cover (PRINCIPLES §6), or an operation that needs approval (INV-008). First do all the work that does not depend on the answer.
 - A failure that you cannot correct, or a criterion that you cannot verify (`verify` skill).
+- The specification and a test disagree. Do not change the test and do not add a special case to make it pass. Report the conflict to the owner.
 
 If the environment or the harness is broken (a missing file, a credential that does not work, a tool that fails and shows nothing, a rule that is wrong), tell the owner and write it in the work file. Do not hide it behind a workaround: the report is how the harness gets corrected.
 

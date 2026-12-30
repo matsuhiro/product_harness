@@ -9,3 +9,5 @@ One row for each decision on a learning candidate ([../REGISTERS.md](../REGISTER
 | 2026-12-08 | L-3 | rejected | none | "採用しない" |
 | 2026-12-24 | L-5 | accepted | `harness/hooks/session_start.py`, `tests/selftest.py`, version 1.1.0 | "適用する" |
 | 2026-12-24 | L-4 | accepted | `docs/decisions/judgment-criteria.md` JC-10 | "採用する" |
+| 2026-12-30 | Upstream proposal of a private application, 2026-12-29 | accepted | `AGENTS.md` (core block), `.agents/skills/build-slice/SKILL.md`, `.claude/agents/reviewer.md`, version 1.2.0 | "2通ともひな形に採用して" |
+| 2026-12-30 | Upstream proposal of a private application, 2026-12-30 | changed | `docs/decisions/judgment-criteria.md` JC-11. The exception for the failing commit is in JC-11, because `AGENTS.md` here has no "Commits" section | "2通ともひな形に採用して" |
