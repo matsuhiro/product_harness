@@ -137,3 +137,15 @@ JC-1 to JC-7 came from an earlier project of the owner, where the owner adopted 
 - Decided by: human:matsuhiro, 2026-12-30
 - Source: an upstream proposal of a private application (2026-12-30)
 - History: none.
+
+### JC-12: Make and test a protected change in a scratch copy before you ask for approval
+- Status: adopted
+- Scope: generic
+- Content: When a change needs approval before it occurs (INV-008: the settings, the hooks), make the complete change in a scratch copy that nothing uses. Test it there, and do the review of PRINCIPLES §8 there. Then show the owner the difference, the results, and the limits. After the approval, apply exactly that difference, and compare it. If it must change after the approval, ask again.
+- Apply when: A change of `.claude/settings.json`, `harness/hooks/`, or a different file that a control of the application protects.
+- Do not apply when: A `git push`, a deployment, or a message: a scratch copy cannot show their effect. A change of one line that the owner gave word by word.
+- Background: If the owner approves an untested change, each correction after the test needs a new approval, or it goes in without one.
+- Expected effect: One approval for each protected change. The owner approves the text that goes in.
+- Decided by: human:matsuhiro, 2026-12-30
+- Source: `harness/retros/20261230-hooks-and-commits.md` (L-7)
+- History: none.

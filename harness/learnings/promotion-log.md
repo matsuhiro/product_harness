@@ -15,3 +15,4 @@ One row for each decision on a learning candidate ([../REGISTERS.md](../REGISTER
 | 2026-12-30 | Upstream proposal of a private application, 2026-12-28 (hooks in worktrees) | changed | `harness/hooks/`, `tests/test_hooks.py`, version 1.3.0. Additions: P-1 and P-2 in `20261230-hooks-and-commits` | "4点をひな形に採用する作業を進めて" |
 | 2026-12-30 | Upstream proposals of a private application, 2026-12-28 and 2026-12-29 (deletion pattern) | changed | `harness/guard-patterns.txt`, version 1.3.0. Addition: P-3 in `20261230-hooks-and-commits` | "4点をひな形に採用する作業を進めて" |
 | 2026-12-30 | Upstream proposal of a private application, 2026-12-30 (commits) | changed | `AGENTS.md` "Commits", version 1.3.0. Change: P-4 in `20261230-hooks-and-commits` | "4点をひな形に採用する作業を進めて" |
+| 2026-12-30 | L-7 | accepted | `docs/decisions/judgment-criteria.md` JC-12 | "採用する JC-12に加えて記録を直し、手元でコミットします。" |
