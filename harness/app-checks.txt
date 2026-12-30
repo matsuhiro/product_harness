@@ -1,3 +1,4 @@
 # The application checks that scripts/verify runs (format: harness/skeleton/harness/app-checks.txt).
-# In this repository, the "application" is the harness template. The self-test is fast, so it always runs.
+# In this repository, the "application" is the harness template. The tests are fast, so they always run.
 always: python3 tests/selftest.py
+always: python3 tests/test_hooks.py
