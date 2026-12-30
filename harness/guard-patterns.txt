@@ -7,5 +7,5 @@ git\b.*\bpush\b.*\s\+\S => A push with a + refspec is a force push. Ask a person
 git\b.*\breset\b.*\s--hard\b => This operation deletes uncommitted work. Use git stash or a new branch.
 git\b.*\bclean\b.*\s(-[a-zA-Z]*f|--force) => This operation deletes untracked files. Show the list with git clean -n and ask a person.
 \brm\b(?=(?:[^;&|\n]|\\\n)*\s(-[a-zA-Z]*[rR]|--recursive))(?:[^;&|\n]|\\\n)*\s[\\"']*(/|~|\$HOME|\$\{HOME\})(?:\\*["'/*])*(?:\\\n)*(\s|$|[;&|)<>`]) => Recursive deletion of the root or home folder is not permitted.
-\brm\b(?=(?:[^;&|\n"'\\]|\\[\s\S]|"(?:[^"\\]|\\[\s\S])*"|'[^']*')*\s(-[a-zA-Z]*[rR]|--recursive))(?:[^;&|\n"'\\]|\\[\s\S]|"(?:[^"\\]|\\[\s\S])*"|'[^']*')*\s[\\"']*(/|~|\$HOME|\$\{HOME\})(?:\\*["'/*])*(?:\\\n)*(\s|$|[;&|)<>`]) => Recursive deletion of the root or home folder is not permitted.
+\brm\b(?=(?:[^;&|\n"'\\]|\\[\s\S]|(?<=[\s=])"(?:[^"\\$]|\\[\s\S]|\$\((?:[^()]|\([^()]*\))*\)|\$(?!\((?:[^()]|\([^()]*\))*\)))*"|(?<=[\s=])'[^']*'|(?<![\s=])["'])*\s(-[a-zA-Z]*[rR]|--recursive))(?:[^;&|\n"'\\]|\\[\s\S]|(?<=[\s=])"(?:[^"\\$]|\\[\s\S]|\$\((?:[^()]|\([^()]*\))*\)|\$(?!\((?:[^()]|\([^()]*\))*\)))*"|(?<=[\s=])'[^']*'|(?<![\s=])["'])*\s[\\"']*(/|~|\$HOME|\$\{HOME\})(?:\\*["'/*])*(?:\\\n)*(\s|$|[;&|)<>`]) => Recursive deletion of the root or home folder is not permitted.
 # harness:core:end
