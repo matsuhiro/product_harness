@@ -22,7 +22,7 @@
 - Problem: a count in the message to the owner was older than the tests.
 - Try: count again in the message that asks for a decision.
 - Learning: a change that an application accepted is not proof that the change is complete. The review of PRINCIPLES §8 is also useful for a change that comes from an application.
-- Decision: L-7.
+- Decision: JC-12 (from L-7).
 
 ## Root causes
 
@@ -35,7 +35,7 @@
 
 ## Judgment criteria candidates
 
-- L-7 (Type: criterion, action: add): make and test a protected change in a scratch copy before the question for approval.
+- L-7 (Type: criterion, action: add): make and test a protected change in a scratch copy before the question for approval. Accepted on 2026-12-30: JC-12.
 
 ## Learning candidates
 
