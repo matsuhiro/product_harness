@@ -52,7 +52,7 @@ Issues that the owner decided to think about later, each with the event that bri
 ### D-6: No check finds old content in the illustrated architecture guide
 - Status: deferred
 - Found: 2026-12-24, `harness/work/20261224-architecture-guide.md`
-- Content: `docs/architecture-guide.html` describes version 1.3.0. `scripts/harness-check` (`stale`) reads only the concepts in `docs/knowledge/`, so it gives no warning when the hooks or the scripts change.
+- Content: `docs/architecture-guide.html` describes version 1.3.1. `scripts/harness-check` (`stale`) reads only the concepts in `docs/knowledge/`, so it gives no warning when the hooks or the scripts change.
 - Reason to wait: The guide is correct now. It names its version, and `docs/index.md` says that the rules and the code are correct first.
 - Revisit when: `harness/VERSION` changes to 1.4.0 or higher, or a change adds or removes a hook, a skill, or a lifecycle phase.
 - Risk if ignored: The owner reads an explanation that does not agree with the code.

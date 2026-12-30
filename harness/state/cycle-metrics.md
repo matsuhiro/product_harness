@@ -10,3 +10,4 @@ One row for each work item, written in `retro` step 9. The rules are in [../REGI
 | 2026-12-24 | 20261224-architecture-guide | chore | small | 0 | 0 | 1 | 2 | 0 | Illustrated guide in `docs/`. No learning candidate. D-6 deferred. |
 | 2026-12-30 | 20261230-spec-first-tests | harness | normal | 0 | 0 | 1 | 2 | 1 | Criterion agreed: JC-11 (from an upstream proposal). L-6 (skill) accepted. D-6 revisited: the guide is updated, and the issue is `deferred` again. |
 | 2026-12-30 | 20261230-hooks-and-commits | harness | normal | 0 | 0 | 1 | 2 | 1 | Four corrections from an application, version 1.3.0. The review found two gaps in them. Criterion agreed: JC-12 (L-7). |
+| 2026-12-30 | 20261230-guard-quote-start | harness | small | 1 | 1 | 1 | 1 | 0 | Correction of a defect of version 1.3.0 (version 1.3.1). Correction from the owner: too many separate questions. Added instruction: finish without more questions. L-8 (criterion) is not decided. |
