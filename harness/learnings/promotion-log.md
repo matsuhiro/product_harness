@@ -11,3 +11,4 @@ One row for each decision on a learning candidate ([../REGISTERS.md](../REGISTER
 | 2026-12-24 | L-4 | accepted | `docs/decisions/judgment-criteria.md` JC-10 | "採用する" |
 | 2026-12-30 | Upstream proposal of a private application, 2026-12-29 | accepted | `AGENTS.md` (core block), `.agents/skills/build-slice/SKILL.md`, `.claude/agents/reviewer.md`, version 1.2.0 | "2通ともひな形に採用して" |
 | 2026-12-30 | Upstream proposal of a private application, 2026-12-30 | changed | `docs/decisions/judgment-criteria.md` JC-11. The exception for the failing commit is in JC-11, because `AGENTS.md` here has no "Commits" section | "2通ともひな形に採用して" |
+| 2026-12-30 | L-6 | accepted | `.agents/skills/harness-sync/SKILL.md` ("Take in upstream proposals", steps 1 and 4), version 1.2.1 | "採用する" |

@@ -29,8 +29,8 @@ Do this when the owner accepted a learning or a criterion with `Scope: generic` 
 
 ## Take in upstream proposals (in the template repository)
 
-1. Use `work-start` with `kind: harness`. Read the proposal files that the owner names (in `harness/upstream/` of each application).
+1. Use `work-start` with `kind: harness`. Read the proposal files that the owner names (in `harness/upstream/` of each application). Before you write a record, check if this repository is public and if each source application is private (`gh repo view --json visibility`). If you cannot check the application, treat it as private.
 2. For each proposal, check that the lesson is general, that the evidence is from primary information, and that it does not conflict with a current rule (PRINCIPLES §2).
 3. Propose the change to the owner. After the approval, change the core files of the template.
-4. Increase `harness/VERSION`: the third number for a correction, the second for a new item or a stronger rule, the first for a change that needs work in each application. Add a row to `harness/CHANGELOG.md` that names the source application and the proposal.
+4. Increase `harness/VERSION`: the third number for a correction, the second for a new item or a stronger rule, the first for a change that needs work in each application. Add a row to `harness/CHANGELOG.md` that names the source application and the proposal. If this repository is public and the application is private, do not write the name or the details of the application in a file, a commit message, or a pull request: write "a private application" and the date of the proposal.
 5. Add a row to `harness/learnings/promotion-log.md`. Do not edit the application repository from this session unless the owner asks.
